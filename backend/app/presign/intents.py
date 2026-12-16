@@ -92,6 +92,12 @@ class Intent(FrozenModel):
     # Unix seconds: Permit2 allowance expiry, or the signature's deadline.
     expiration: int | None = None
 
+    @property
+    def may_be_nft(self) -> bool:
+        """approve(spender, 0) revokes an ERC-20 allowance, but on an ERC-721 collection it
+        grants token #0. Approving the zero address grants nothing on either."""
+        return self.kind == "erc20_approve" and not self.grants and int(self.spender, 16) != 0
+
 
 class Decoded(FrozenModel):
     source: Literal["transaction", "signature"]
@@ -116,8 +122,27 @@ class TxInput(FrozenModel):
     model_config = FrozenModel.model_config | {"populate_by_name": True}
 
 
-def unlimited(amount: int, bits: int = 256) -> bool:
-    return is_unlimited(amount) or amount >= 2 ** (bits - 1)
+# EIP-712 structs of the recognised permits, as "type name" fields in signing order. Signers
+# hash only what `types` declares, so `message` is trusted only when `types` matches these.
+TRANSFER_FIELDS = "address spender,uint256 nonce,uint256 deadline"
+PERMIT_TYPES = {
+    "Permit": "address owner,address spender,uint256 value,uint256 nonce,uint256 deadline",
+    "PermitDetails": "address token,uint160 amount,uint48 expiration,uint48 nonce",
+    "PermitSingle": "PermitDetails details,address spender,uint256 sigDeadline",
+    "PermitBatch": "PermitDetails[] details,address spender,uint256 sigDeadline",
+    "TokenPermissions": "address token,uint256 amount",
+    "PermitTransferFrom": f"TokenPermissions permitted,{TRANSFER_FIELDS}",
+    "PermitBatchTransferFrom": f"TokenPermissions[] permitted,{TRANSFER_FIELDS}",
+    "PermitWitnessTransferFrom": f"TokenPermissions permitted,{TRANSFER_FIELDS}",
+    "PermitBatchWitnessTransferFrom": f"TokenPermissions[] permitted,{TRANSFER_FIELDS}",
+}
+
+# No real token supply comes near 2**128 raw units, so a larger amount is never a finite limit.
+UNLIMITED_FROM = 2**128
+
+
+def unlimited(amount: int) -> bool:
+    return is_unlimited(amount) or amount >= UNLIMITED_FROM
 
 
 def _address(value: Any) -> str:
@@ -214,7 +239,7 @@ def _decode_call(owner: str, to: str, data: str, depth: int) -> Decoded:
             token=args["token"].lower(),
             spender=args["spender"].lower(),
             amount_raw=str(amount),
-            unlimited=unlimited(amount, 160),
+            unlimited=unlimited(amount),
             grants=amount > 0,
             expiration=int(args["expiration"]),
             target=to,
@@ -455,7 +480,7 @@ def _permit2_intents(owner: str, details: list[Any], spender: str) -> list[Inten
             owner=owner,
             spender=spender.lower(),
             amount_raw=str(int(amount)),
-            unlimited=unlimited(int(amount), 160),
+            unlimited=unlimited(int(amount)),
             grants=int(amount) > 0,
             expiration=int(expiration),
         )
@@ -517,6 +542,10 @@ def _forwarded_permit(data: str) -> Decoded:
 def _account_batch(owner: str, data: str, depth: int) -> Decoded:
     mode, execution = abi_decode(["bytes32", "bytes"], bytes.fromhex(data[10:]))
     call_type = mode[0]
+    # ERC-7821: other mode selectors encode the calls differently (78210002 is a batch of
+    # batches), and a payload can be built to read as harmless calls under this layout.
+    if mode[6:10] not in (bytes(4), bytes.fromhex("78210001")):
+        return _unknown(f"Account execute mode 0x{mode[:10].hex()} is not inspected.")
     calls: list[tuple[str, int, bytes]]
     if call_type == 0x01:
         try:
@@ -575,6 +604,29 @@ def _decode_batch(owner: str, to: str, data: str, depth: int) -> Decoded | None:
         return _unknown(f"The batch calldata is malformed ({type(exc).__name__}).")
 
 
+def _types_problem(types: Any, primary: str) -> str | None:
+    """Why `message` may differ from what would be signed, or None if `types` is the
+    recognised permit and nothing else."""
+    if not isinstance(types, dict) or primary not in types:
+        return f"The types field does not define {primary}"
+    pending, seen = [primary], set()
+    while pending:
+        name = pending.pop()
+        if name in seen or name not in types:
+            continue
+        seen.add(name)
+        fields = ",".join(f"{f['type']} {f['name']}" for f in types[name])
+        expected = PERMIT_TYPES.get(name)
+        witness = "Witness" in name and fields.startswith(f"{expected},")
+        if expected is not None and fields != expected and not witness:
+            return f"{name} does not have the standard fields, so its message cannot be trusted"
+        pending += [str(f["type"]).split("[")[0] for f in types[name]]
+    # Some signers ignore primaryType and sign whichever struct no other struct refers to.
+    if set(types) - seen - {"EIP712Domain"}:
+        return f"The types field defines structs that {primary} does not use"
+    return None
+
+
 def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
     """EIP-712 payloads that grant spending power: EIP-2612 Permit and Permit2 formats."""
 
@@ -589,6 +641,10 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
             return unknown("Typed data must have object domain and message fields.")
         chain_id = _int(domain["chainId"]) if "chainId" in domain else None
         verifying = _address(domain.get("verifyingContract"))
+        if primary in PERMIT_TYPES:
+            problem = _types_problem(typed.get("types"), primary)
+            if problem:
+                return unknown(f"{problem}.")
         intents: list[Intent] = []
         if primary == "Permit":
             amount = _int(message["value"])
@@ -626,19 +682,12 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
                             owner=signer,
                             spender=spender,
                             amount_raw=str(amount),
-                            unlimited=unlimited(amount, 160),
+                            unlimited=unlimited(amount),
                             grants=amount > 0,
                             expiration=_int(item["expiration"]),
                         )
                     )
-            elif primary.startswith(
-                (
-                    "PermitTransferFrom",
-                    "PermitBatchTransferFrom",
-                    "PermitWitnessTransferFrom",
-                    "PermitBatchWitnessTransferFrom",
-                )
-            ):
+            elif primary in PERMIT_TYPES:
                 permitted = message["permitted"]
                 for item in permitted if isinstance(permitted, list) else [permitted]:
                     amount = _int(item["amount"])

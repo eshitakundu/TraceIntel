@@ -28,6 +28,7 @@ from app.config import Settings
 from app.presign.intents import (
     ACCOUNT_EXECUTE,
     PERMIT2,
+    PERMIT_TYPES,
     Decoded,
     TxInput,
     decode_transaction_intent,
@@ -40,6 +41,7 @@ from app.presign.reads import (
     DECIMALS,
     IS_APPROVED_FOR_ALL,
     PERMIT2_ALLOWANCE,
+    SUPPORTS_ERC721,
     SYMBOL,
 )
 from app.presign.service import PresignReport, check
@@ -85,6 +87,8 @@ class ChainState:
     permit2: tuple[int, int] = (0, 0)
     to_permit2: int = MAX
     operator: bool = False
+    # The target is an ERC-721 collection: supportsInterface answers, allowance() reverts.
+    nft: bool = False
     symbol: str = "WETH"
     # Upgrade authorities: Safe multisigs as (threshold, owners), timelocks as delay seconds.
     safe: dict[str, tuple[int, int]] = field(default_factory=dict)
@@ -125,7 +129,11 @@ def scripted_chain(world: ChainState) -> httpx.MockTransport:
         elif method == "eth_call":
             data = params[0]["data"]
             to = params[0]["to"].lower()
-            if data.startswith(PERMIT2_ALLOWANCE):
+            if world.nft and data.startswith(SUPPORTS_ERC721):
+                result = word(1)
+            elif world.nft and data.startswith(ALLOWANCE):
+                return error()
+            elif data.startswith(PERMIT2_ALLOWANCE):
                 result = "0x" + "".join(word(v)[2:] for v in (*world.permit2, 0))
             elif data.startswith(ALLOWANCE):
                 spender = "0x" + data[-40:]
@@ -202,11 +210,21 @@ def set_approval_for_all(operator: str, approved: bool = True) -> TxInput:
     return TxInput.model_validate({"from": OWNER, "to": COLLECTION, "data": data})
 
 
+def permit_types(*names: str) -> dict[str, list[dict[str, str]]]:
+    return {
+        name: [
+            dict(zip(("type", "name"), field.split(), strict=True))
+            for field in PERMIT_TYPES[name].split(",")
+        ]
+        for name in names
+    }
+
+
 def permit2_single(spender: str, amount: int, chain_id: int = 1) -> dict[str, Any]:
     return {
         "domain": {"name": "Permit2", "chainId": chain_id, "verifyingContract": PERMIT2},
         "primaryType": "PermitSingle",
-        "types": {},
+        "types": permit_types("PermitSingle", "PermitDetails"),
         "message": {
             "details": {
                 "token": TOKEN,
@@ -224,7 +242,7 @@ def erc2612_permit(spender: str, amount: int, name: str = "Wrapped Ether") -> di
     return {
         "domain": {"name": name, "version": "1", "chainId": 1, "verifyingContract": TOKEN},
         "primaryType": "Permit",
-        "types": {},
+        "types": permit_types("Permit"),
         "message": {
             "owner": OWNER,
             "spender": spender,

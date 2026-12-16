@@ -199,3 +199,23 @@ def test_safe_and_multicall3_batches_are_never_cleared_by_name() -> None:
     assert decode(KEY, exec_tx).status == "unrecognised"
     aggregate = call("aggregate3((address,bool,bytes)[])", ["(address,bool,bytes)[]"], [[]])
     assert decode(KEY, aggregate).status == "unrecognised"
+
+
+def test_batch_of_batches_is_not_read_as_a_plain_batch() -> None:
+    """ERC-7821 mode 78210002 wraps each batch in bytes. Padded like this, the plain layout
+    reads it as one harmless empty call while the account would approve KEY."""
+    calls = encode(
+        ["(address,uint256,bytes)[]"], [[(TOKEN, 0, bytes.fromhex(approve(KEY, MAX)[2:]))]]
+    )
+    inner = (0x60).to_bytes(32) * 2 + bytes(32) + calls[32:]
+    execution = encode(["bytes[]"], [[inner]])
+
+    def batch(mode: str, payload: bytes) -> str:
+        return (
+            ACCOUNT_EXECUTE
+            + encode(["bytes32", "bytes"], [bytes.fromhex(mode).ljust(32, b"\0"), payload]).hex()
+        )
+
+    assert decode(OWNER, batch("01000000000078210002", execution)).status == "unrecognised"
+    (intent,) = decode(OWNER, batch("01000000000078210001", calls)).intents
+    assert intent.spender == KEY and intent.unlimited
