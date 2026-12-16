@@ -124,3 +124,4 @@ async def test_malformed_model_answer_is_retried_once_then_succeeds() -> None:
         result = await interpret(built.catalog, built.ctx, Settings(), True, llm=llm)
     assert result.author == "model", result.reason
     assert any(t.status == "error" and "GenerationError" in t.detail for t in result.trace)
+    assert result.llm_calls == sum(t.name in ("model", "briefing") for t in result.trace) >= 2

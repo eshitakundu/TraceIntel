@@ -44,7 +44,7 @@ Amounts are decimal strings. Never coerce uint256 amounts into JavaScript number
 | `result.actions` | `{permission_id, action, reasons}`; action is `consider_revoking`, `verify_spender` or `review_upgrade_control` |
 | `investigation` | Planner kind, rounds, tool calls, and the claims, evidence and coverage the tools produced |
 | `trace` | Ordered steps: `actor` (planner, tool, reporter, validator), `status`, `detail`, `duration_ms`, `claim_ids` |
-| `llm_calls`, `duration_ms` | Cost and latency of the agent run |
+| `llm_calls`, `duration_ms` | Model calls attempted, including failed ones, and latency of the agent run |
 
 Investigation evidence lives in `interpretation.investigation.evidence`; claim citations may point there as well as into `decoded.evidence` and `exposure.evidence`.
 

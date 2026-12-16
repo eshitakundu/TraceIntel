@@ -13,16 +13,16 @@ import { tilt } from "../motion";
 
 const sampleTransactions = [
   {
+    key: "live",
+    chain: "ethereum",
+    name: "Still-live approval",
+    hash: "0x9f977026ff8d5237227c3fa87cd93570ddb510f38227bbbdc016f458938fca3d",
+  },
+  {
     key: "approval",
     chain: "ethereum",
     name: "Approval activity",
     hash: "0xe7ac5477adad86fe9f70854da18b0a182b878773381421418d5bf1a69514645f",
-  },
-  {
-    key: "ethereum",
-    chain: "ethereum",
-    name: "Recorded transaction",
-    hash: "0xa5e6aec48fffd1c35d8410e2e81b63e1fca740bde922f5f2d4b7da50f65f532f",
   },
   {
     key: "monad",

@@ -1,4 +1,4 @@
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import type { useHealth } from "../hooks/useHealth";
 import TransactionForm from "../components/TransactionForm";
 import DemoWalkthrough from "../components/DemoWalkthrough";
@@ -7,34 +7,34 @@ const caseStages = [
   {
     key: "then",
     label: "Approval",
-    title: "WETH permission",
-    text: "The transaction emitted a positive allowance.",
+    title: "USDC permission",
+    text: "A wallet approved the Aave V3 Pool to spend its USDC.",
     facts: [
-      ["Tx", "0xe7ac…645f"],
-      ["Block", "25,995,282"],
-      ["Spender", "0xbbbb…ffcb"],
+      ["Approved", "13 Jan 2024"],
+      ["Amount", "Unlimited"],
+      ["Spender", "0x8787…a4e2"],
     ],
   },
   {
     key: "now",
     label: "Current state",
     title: "Allowance active",
-    text: "The recorded permission still resolves on-chain.",
+    text: "Nearly three years later, the pool runs different code.",
     facts: [
       ["Allowance", "Unlimited"],
-      ["Coverage", "9 / 9 resolved"],
-      ["Spender", "Contract"],
+      ["Balance", "0 USDC"],
+      ["Spender", "Upgraded"],
     ],
   },
   {
     key: "decision",
     label: "Decision",
     title: "Revoke",
-    text: "The live allowance no longer matches the original amount.",
+    text: "Any USDC this wallet receives could still be spent.",
     facts: [
       ["Risk", "Moderate"],
       ["Evidence", "Cited"],
-      ["Method", "Validated"],
+      ["Method", "Rule-based"],
     ],
   },
 ];
@@ -77,6 +77,24 @@ const how = [
     key: "04",
     title: "Advise",
     text: "Revoke, verify or review, with every reason linked to evidence.",
+  },
+];
+
+const presign = [
+  {
+    signal: "Block",
+    title: "Don't sign",
+    text: "For example, the spender is a private key, or one key can upgrade it and the amount is unlimited.",
+  },
+  {
+    signal: "Warn",
+    title: "Ask the owner first",
+    text: "The spender is unknown, the amount is unlimited, or something could not be verified.",
+  },
+  {
+    signal: "Allow",
+    title: "No approval risk found",
+    text: "It checks token permissions, not everything a transaction does.",
   },
 ];
 
@@ -137,8 +155,8 @@ export default function Home() {
         </div>
         <div className="case-file" aria-label="Example TraceIntel decision">
           <header className="case-file-head">
-            <span>TraceIntel evidence · recorded example</span>
-            <code>Ethereum · 0xe7ac…645f</code>
+            <span>Real example · recorded 16 Dec 2026</span>
+            <code>Ethereum · 0x9f97…ca3d</code>
           </header>
           <ol>
             {caseStages.map((stage, index) => (
@@ -164,7 +182,7 @@ export default function Home() {
             <span>Historical RPC</span>
             <span>Live state</span>
             <span>Cited decision</span>
-            <span>React + FastAPI</span>
+            <Link to="/reports/saved-live">Open this report</Link>
           </footer>
         </div>
       </section>
@@ -224,6 +242,45 @@ export default function Home() {
             </li>
           ))}
         </ol>
+      </section>
+      <section
+        className="pitch presign-section"
+        aria-labelledby="presign-title"
+      >
+        <div className="pitch-head">
+          <span className="pitch-marker">Before you sign</span>
+          <h2 id="presign-title">
+            A second opinion
+            <br />
+            <span className="dim">for AI agents with wallets.</span>
+          </h2>
+          <p>
+            An MCP tool that checks approvals and permit signatures before they
+            are signed. Fixed rules decide, never a model.
+          </p>
+          <a
+            className="hero-text-link"
+            href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            How the pre-sign check works
+          </a>
+        </div>
+        <ul className="risk-ledger">
+          {presign.map((item, index) => (
+            <li key={item.signal}>
+              <span className="ledger-index" aria-hidden="true">
+                0{index + 1}
+              </span>
+              <div>
+                <span className="ledger-signal">{item.signal}</span>
+                <h3>{item.title}</h3>
+              </div>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ul>
       </section>
       <section
         className="pitch principles-section"
