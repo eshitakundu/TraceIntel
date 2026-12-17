@@ -26,6 +26,7 @@ BALANCE_OF = selector("balanceOf(address)")
 ALLOWANCE = selector("allowance(address,address)")
 PERMIT2_ALLOWANCE = selector("allowance(address,address,address)")
 IS_APPROVED_FOR_ALL = selector("isApprovedForAll(address,address)")
+SUPPORTS_ERC721 = selector("supportsInterface(bytes4)") + "80ac58cd".ljust(64, "0")
 SYMBOL = selector("symbol()")
 DECIMALS = selector("decimals()")
 # Reads whose failure leaves the verdict unverifiable. Labels are cosmetic.
@@ -56,6 +57,7 @@ class State:
     # How much Permit2 itself may move from the owner (the ERC-20 allowance to Permit2).
     token_to_permit2: int | None = None
     operator_approved: bool | None = None
+    is_nft: bool = False
     symbol: str | None = None
     decimals: int | None = None
     errors: list[str] = field(default_factory=list)
@@ -90,6 +92,8 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
             queries["token_code"] = ("eth_getCode", [token, tag])
         else:
             queries["allowance"] = call(token, ALLOWANCE + arg(owner) + arg(spender))
+            if intent.may_be_nft:
+                queries["erc721"] = call(token, SUPPORTS_ERC721)
 
     state = State()
     results: dict[str, Any] = {}
@@ -116,6 +120,8 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
                 if value > 1:
                     raise ValueError("non-boolean response")
                 state.operator_approved = bool(value)
+            elif name == "erc721":
+                state.is_nft = int(_uint(raw)) == 1
             elif name == "symbol":
                 state.symbol = _label(raw)
             else:
@@ -131,7 +137,9 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
                 else:
                     state.token_to_permit2 = value
         except (RpcError, ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
-            state.errors.append(f"{name} unavailable or non-standard")
+            # Most ERC-20s have no supportsInterface, so no answer there is not a gap.
+            if name != "erc721":
+                state.errors.append(f"{name} unavailable or non-standard")
 
     await asyncio.gather(*(read(n, m, p) for n, (m, p) in queries.items()))
     state.errors.sort()

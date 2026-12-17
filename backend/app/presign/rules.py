@@ -11,7 +11,6 @@ from typing import Any, Literal
 
 from app.agents.catalog import short
 from app.agents.tools import NFT_MARKETPLACES
-from app.blockchain.event_decoder import is_unlimited
 from app.models.base import FrozenModel
 from app.presign.intents import Decoded, Intent, unlimited
 from app.presign.reads import State
@@ -56,10 +55,7 @@ class Facts:
         if self.intent.kind == "nft_operator":
             return True
         amount = self.effective_amount
-        if amount is None:
-            return None
-        bits = 160 if self.intent.target != self.intent.token else 256
-        return unlimited(amount, bits) or is_unlimited(amount)
+        return None if amount is None else unlimited(amount)
 
 
 def verdict(reasons: list[Reason]) -> Severity:
@@ -136,6 +132,15 @@ def intent_reasons(facts: Facts, claims: set[str], block_timestamp: int | None) 
             claim_ids=cite(*suffixes),
         )
 
+    if intent.may_be_nft and (state is None or state.allowance is None):
+        return [
+            reason(
+                "COULD_NOT_VERIFY",
+                "warn",
+                f"Could not verify that this is a revoke: on an NFT collection, the same call "
+                f"gives {spender} token #0.",
+            )
+        ]
     if not intent.grants:
         return [
             reason(

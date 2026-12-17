@@ -87,19 +87,23 @@ it. The verdict is the most severe reason. No reason means `allow`.
 
 **warn**
 - `COULD_NOT_VERIFY`: a read failed, the block moved, or the target has no code.
-- `UNRECOGNISED_PAYLOAD`: calldata or typed data that isn't a known approval format.
+- `UNRECOGNISED_PAYLOAD`: calldata or typed data that isn't a known approval format. Typed
+  data must declare exactly the standard permit structs in `types`, because signers ignore
+  `message` fields that `types` leaves out.
 - `UNKNOWN_SPENDER`: the spender is not in the published-contracts registry
   (`backend/app/agents/spender_registry.json`: 46 Ethereum and 10 Monad contracts, each
   copied from the protocol's own docs or deployment files, linked in the evidence, and
   checked on-chain to have code).
-- `UNLIMITED_AMOUNT`: an unlimited grant, even to a known spender. A finite amount
+- `UNLIMITED_AMOUNT`: an unlimited grant (the uint96 sentinel, or 2^128 raw units and up),
+  even to a known spender. A finite amount
   covers one trade.
 - `UPGRADEABLE_SPENDER`: the spender is a proxy whose upgrade authority is a single key
   or couldn't be determined.
 - `LONG_LIVED`: a Permit2 grant that stays valid for more than 30 days.
 
 **allow (informational)**
-- `REDUCES_EXPOSURE`: the change lowers or removes a permission (approve 0, decrease,
+- `REDUCES_EXPOSURE`: the change lowers or removes a permission (approve 0 on a token whose
+  allowance reads, since `approve(spender, 0)` on an NFT collection grants token #0; decrease,
   `setApprovalForAll(false)`).
 - `NOT_AN_APPROVAL`: a recognised call that grants nothing.
 

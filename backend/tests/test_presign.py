@@ -17,6 +17,7 @@ from app.evaluation.presign import (
     erc2612_permit,
     grounded,
     permit2_single,
+    permit_types,
     run_check,
     set_approval_for_all,
 )
@@ -24,12 +25,14 @@ from app.evaluation.scenarios import scripted
 from app.models.interpretation import ReportDraft
 from app.presign.intents import (
     PERMIT2,
+    PERMIT_TYPES,
     TxInput,
     decode_transaction_intent,
     decode_typed_data,
 )
 from app.presign.reads import State
 from app.presign.rules import Facts, evaluate
+from eth_utils.crypto import keccak
 
 SEAPORT_CONDUIT = "0x1e0049783f008a0085193e00003d00cd54003c71"
 
@@ -109,11 +112,20 @@ def test_decodes_permit2_single_batch_and_transfer() -> None:
     assert single.intents[0].kind == "permit2_permit" and single.intents[0].unlimited
     batch = permit2_single(SPENDER, 5)
     batch["primaryType"] = "PermitBatch"
+    batch["types"] = permit_types("PermitBatch", "PermitDetails")
     batch["message"]["details"] = [batch["message"]["details"]] * 3
     assert len(decode_typed_data(batch, OWNER).intents) == 3
     transfer = {
         "domain": {"chainId": 1, "verifyingContract": PERMIT2},
         "primaryType": "PermitWitnessTransferFrom",
+        "types": {
+            **permit_types("TokenPermissions"),
+            "PermitWitnessTransferFrom": [
+                *permit_types("PermitWitnessTransferFrom")["PermitWitnessTransferFrom"],
+                {"name": "witness", "type": "Order"},
+            ],
+            "Order": [{"name": "info", "type": "bytes32"}],
+        },
         "message": {
             "permitted": {"token": TOKEN, "amount": "7"},
             "spender": SPENDER,
@@ -252,6 +264,67 @@ async def test_permit2_reach_is_capped_by_the_allowance_to_permit2() -> None:
     report = await run_check(world, decode_typed_data(typed, OWNER), typed)
     reach = {c.id: c.text for c in report.claims}["p0:reach"]
     assert "up to 0 WETH" in reach and "no allowance" in reach
+
+
+# ——— Payloads built to look harmless ———
+
+
+def test_permit_structs_match_the_published_typehashes() -> None:
+    def typehash(name: str) -> str:
+        fields = PERMIT_TYPES[name]
+        return keccak(text=f"{name}({fields})").hex()
+
+    # PERMIT_TYPEHASH in EIP-2612 tokens; _PERMIT_DETAILS_TYPEHASH in Permit2's PermitHash.sol.
+    assert typehash("Permit").startswith("6e71edae12b1b97f4d1f60370fef1010")
+    assert typehash("PermitDetails").startswith("65626cad6cb96493bf6f5ebea28756c9")
+
+
+@pytest.mark.parametrize(("spender", "verdict"), [(KEY, "block"), (SPENDER, "warn")])
+async def test_approve_zero_on_an_nft_collection_grants_token_zero(
+    spender: str, verdict: str
+) -> None:
+    report = await run_check(
+        ChainState(nft=True), decode_transaction_intent(approve(spender, 0)), {}
+    )
+    assert report.verdict == verdict and report.intents[0].grants and grounded(report)
+    assert "NFT #0" in {c.id: c.text for c in report.claims}["p0"]
+
+
+async def test_approve_zero_is_cleared_only_when_the_allowance_reads() -> None:
+    revoke = decode_transaction_intent(approve(KEY, 0))
+    assert (await run_check(ChainState(), revoke, {})).verdict == "allow"
+    for world in (ChainState(fail=frozenset({"all"})), ChainState(block_moves=True)):
+        report = await run_check(world, revoke, {})
+        assert report.verdict == "warn" and report.reasons[0].rule == "COULD_NOT_VERIFY"
+
+
+def test_message_fields_the_signature_ignores_are_not_trusted() -> None:
+    # An unlimited DAI permit dressed with the fields of an empty EIP-2612 one.
+    dai = erc2612_permit(KEY, 0)
+    dai["types"] = {
+        "Permit": [
+            {"name": "holder", "type": "address"},
+            {"name": "spender", "type": "address"},
+            {"name": "nonce", "type": "uint256"},
+            {"name": "expiry", "type": "uint256"},
+            {"name": "allowed", "type": "bool"},
+        ]
+    }
+    dai["message"] |= {"holder": OWNER, "expiry": 0, "allowed": True}
+    # primaryType says Permit, but types makes some signers sign a PermitSingle.
+    other = permit2_single(KEY, 2**160 - 1)
+    lying = {**erc2612_permit(KEY, 0), "types": other["types"]}
+    both = {**lying, "types": {**permit_types("Permit"), **other["types"]}}
+    untyped = {k: v for k, v in erc2612_permit(KEY, 0).items() if k != "types"}
+    for typed in (dai, lying, both, untyped):
+        assert decode_typed_data(typed, OWNER).status == "unrecognised"
+
+
+async def test_amount_just_under_the_maximum_is_still_unlimited() -> None:
+    decoded = decode_transaction_intent(approve(SPENDER, 2**255 - 1))
+    report = await run_check(PROXY_ONE_KEY, decoded, {})
+    assert report.verdict == "block"
+    assert report.reasons[0].rule == "UNLIMITED_TO_SINGLE_KEY_PROXY"
 
 
 async def test_model_explanation_is_validated() -> None:

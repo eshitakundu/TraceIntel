@@ -106,9 +106,8 @@ def intent_claims(facts: Facts, input_id: str, state_id: str | None) -> list[Cit
         int(intent.amount_raw) if intent.amount_raw is not None else None,
         intent.unlimited,
     )
-    bits = 160 if intent.target != intent.token else 256
     now = (
-        f" (now: {amt(state.allowance, unlimited(state.allowance, bits))})"
+        f" (now: {amt(state.allowance, unlimited(state.allowance))})"
         if state.allowance is not None
         else ""
     )
@@ -137,6 +136,11 @@ def intent_claims(facts: Facts, input_id: str, state_id: str | None) -> list[Cit
             f"in collection {short(intent.token)}."
         ),
     }[intent.kind]
+    if state.is_nft:
+        text = (
+            f"This transaction would let {spender} transfer NFT #0 of collection "
+            f"{short(intent.token)}."
+        )
     claims = [CitedClaim(id=pid, text=text, evidence_ids=cited)]
     if not state_id:
         return claims
@@ -159,7 +163,7 @@ def intent_claims(facts: Facts, input_id: str, state_id: str | None) -> list[Cit
                 )
             )
         return claims
-    if state.balance is not None and intent.grants:
+    if state.balance is not None and intent.grants and not state.is_nft:
         wide = facts.effective_unlimited
         reach = facts.effective_amount
         limit = state.token_to_permit2 if intent.target != intent.token else None
@@ -279,11 +283,12 @@ async def check(
     )
     items = [Facts(pid=f"p{i}", intent=intent) for i, intent in enumerate(decoded.intents)]
     granting = [f for f in items if f.intent.grants]
+    readable = [f for f in items if f.intent.grants or f.intent.may_be_nft]
     checks: list[CheckStep] = []
     gaps: list[str] = []
     block: BlockRef | None = None
     state_ids: dict[str, str] = {}
-    if granting:
+    if readable:
         try:
             async with asyncio.timeout(CHECK_TIMEOUT):
                 latest = await rpc.call("eth_getBlockByNumber", ["latest", False])
@@ -302,12 +307,15 @@ async def check(
                     )
                 )
                 read = await asyncio.gather(
-                    *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in granting)
+                    *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in readable)
                 )
-                for facts, (state, item) in zip(granting, read, strict=True):
+                for facts, (state, item) in zip(readable, read, strict=True):
                     facts.state = state
                     state_ids[facts.pid] = item.id
                     evidence.append(item)
+                    if state.is_nft:
+                        facts.intent = facts.intent.model_copy(update={"grants": True})
+                        granting.append(facts)
                 ctx = tool_context(rpc, chain, granting, tag, block)
                 tool_evidence: list[Evidence] = []
                 tool_claims: list[CitedClaim] = []
@@ -356,7 +364,7 @@ async def check(
             state_ids.clear()
             checks.clear()
             catalog = Catalog(claims=[catalog.by_id()["input"]])
-            for facts in granting:
+            for facts in readable:
                 facts.state, facts.spender, facts.failed_tools = None, {}, ["spender_profile"]
     for facts in items:
         for claim in intent_claims(facts, "input", state_ids.get(facts.pid)):
@@ -407,7 +415,7 @@ async def check(
         chain=chain.slug,
         source=decoded.source,
         function=decoded.function,
-        intents=decoded.intents,
+        intents=tuple(f.intent for f in items),
         reasons=tuple(reasons),
         claims=tuple(catalog.claims),
         evidence=tuple(evidence),
