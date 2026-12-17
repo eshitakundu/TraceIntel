@@ -16,6 +16,12 @@ test("recorded walkthrough stays available while the backend wakes", async ({
   await expect(
     page.getByTitle("TraceIntel recorded product walkthrough"),
   ).toBeVisible();
+  await page.getByRole("link", { name: /Still-live approval/ }).click();
+  await page.getByRole("link", { name: "Open report now" }).click();
+  await expect(
+    page.getByText(/was upgraded after the approval/).first(),
+  ).toBeVisible();
+  await expect(page.getByText(/3 tool calls/).first()).toBeVisible();
 });
 
 test("automatically recovers readiness and loads networks after a cold start", async ({

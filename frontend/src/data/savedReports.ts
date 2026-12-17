@@ -1,13 +1,16 @@
 import approvalFixture from "../../e2e/fixtures/exposure-report.json";
+import liveFixture from "../../e2e/fixtures/live-approval-report.json";
 import type { Report, Transaction } from "../types/report";
 
-export type SavedExampleId = "approval" | "ethereum" | "monad";
+export type SavedExampleId = "live" | "approval" | "monad";
 
 const approval = structuredClone(approvalFixture) as unknown as Report;
 approval.id = "saved-approval";
 
+const live = { ...(liveFixture as unknown as Report), id: "saved-live" };
+
 function recordedReport(
-  id: Exclude<SavedExampleId, "approval">,
+  id: Exclude<SavedExampleId, "live" | "approval">,
   chain: string,
   explorerUrl: string,
   transaction: Partial<Transaction> & Pick<Transaction, "hash">,
@@ -84,23 +87,8 @@ function recordedReport(
 }
 
 const reports: Record<SavedExampleId, Report> = {
+  live,
   approval,
-  ethereum: recordedReport(
-    "ethereum",
-    "ethereum",
-    "https://etherscan.io/tx/0xa5e6aec48fffd1c35d8410e2e81b63e1fca740bde922f5f2d4b7da50f65f532f",
-    {
-      hash: "0xa5e6aec48fffd1c35d8410e2e81b63e1fca740bde922f5f2d4b7da50f65f532f",
-      sender: "0x2252f216f4a494a87025123425181ca1bb754fb8",
-      recipient: "0x0000000aa232009084bd71a5797d089aa4edfad4",
-      created_contract: null,
-      block_number: 25995380,
-      timestamp: 1789626071,
-      status: "success",
-      function: null,
-      selector: "0x09c5eabe",
-    },
-  ),
   monad: recordedReport(
     "monad",
     "monad",
@@ -120,13 +108,13 @@ const reports: Record<SavedExampleId, Report> = {
 };
 
 export const savedExampleNames: Record<SavedExampleId, string> = {
+  live: "Approval that is still live",
   approval: "Approval activity",
-  ethereum: "Ethereum recorded transaction",
   monad: "Monad recorded transaction",
 };
 
 export function isSavedExampleId(value: string): value is SavedExampleId {
-  return value === "approval" || value === "ethereum" || value === "monad";
+  return value === "live" || value === "approval" || value === "monad";
 }
 
 export function getSavedReport(id: string): Report | null {

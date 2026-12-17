@@ -350,6 +350,12 @@ body:has(.recruiter-hero) main {
   border-top: 1px solid rgb(255 255 255 / 0.28);
   color: #d8dde1;
 }
+.case-file-foot a {
+  margin-left: auto;
+  color: #f2f3f2;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .case-file-foot span {
   display: inline-flex;
   align-items: center;
@@ -926,6 +932,18 @@ body:has(.recruiter-hero) .sample {
   font-size: 14px;
   line-height: 1.6;
   color: #3f4852;
+}
+
+.presign-section {
+  border-top: 0;
+  padding-bottom: 0;
+}
+.presign-section .pitch-head p {
+  max-width: 360px;
+  margin: 18px 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .process-section {

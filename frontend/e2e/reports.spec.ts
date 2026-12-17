@@ -14,7 +14,7 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
     fullPage: true,
   });
   await page
-    .getByRole("button", { name: /Ethereum Recorded transaction/ })
+    .getByRole("button", { name: /Still-live approval/ })
     .click();
   await expect(page).toHaveURL(/\/reports\//, { timeout: 110_000 });
   await expect(
@@ -31,7 +31,7 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
   const report = await download.json();
   expect(report.chain).toBe("ethereum");
   expect(report.transaction_hash).toBe(
-    "0xa5e6aec48fffd1c35d8410e2e81b63e1fca740bde922f5f2d4b7da50f65f532f",
+    "0x9f977026ff8d5237227c3fa87cd93570ddb510f38227bbbdc016f458938fca3d",
   );
   const originalUrl = page.url();
   await page.reload();

@@ -113,12 +113,12 @@ async def interpret(
             feedback = ""
             for attempt in (1, 2):
                 step_started = time.monotonic()
+                llm_calls += 1  # Failed attempts cost time and tokens too.
                 try:
                     async with asyncio.timeout(REPORT_TIMEOUT / 2):
                         draft = await Reporter(llm=llm).brief(
                             tuple(catalog.claims), catalog.actionable_targets(), feedback
                         )
-                    llm_calls += 1
                     selection = validate_draft(draft, catalog)
                     trace.append(
                         TraceStep(
