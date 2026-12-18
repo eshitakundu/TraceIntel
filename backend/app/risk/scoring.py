@@ -14,9 +14,6 @@ def aggregate(signals: tuple[RiskSignal, ...]) -> RiskAssessment:
     weights: dict[str, int] = {}
     for signal in signals:
         weights[signal.code] = max(weights.get(signal.code, 0), signal.score)
-    level = max(
-        (LEVELS[s.severity] for s in signals if s.score),
-        key=ORDER.index,
-        default="minimal",
-    )
+    found = [LEVELS[s.severity] for s in signals if s.score]
+    level: Level = max(found, key=ORDER.index) if found else "minimal"
     return RiskAssessment(score=min(100, sum(weights.values())), level=level, signals=signals)

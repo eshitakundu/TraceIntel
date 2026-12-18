@@ -74,7 +74,8 @@ async def test_rpc_retries_rate_limits_but_not_credential_failures() -> None:
         return httpx.Response(200, json={"id": body["id"], "result": "0x1"})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        assert await RpcClient(client, "https://rpc.invalid").call("eth_chainId", []) == "0x1"
+        rpc = RpcClient(client, "https://rpc.invalid", backoff=0)
+        assert await rpc.call("eth_chainId", []) == "0x1"
         assert calls["limited"] == 3
         with pytest.raises(RpcError, match="credentials"):
             await RpcClient(client, "https://rpc.invalid/auth").call("eth_chainId", [])
@@ -91,3 +92,39 @@ async def test_rpc_non_object_error_is_an_rpc_error() -> None:
         with pytest.raises(RpcError) as error:
             await RpcClient(client, "https://rpc.invalid").call("eth_chainId", [])
         assert error.value.code is None
+
+
+@pytest.mark.asyncio
+async def test_rpc_waits_out_public_endpoint_throttling(monkeypatch: pytest.MonkeyPatch) -> None:
+    """dRPC's public endpoint answers 429 with JSON-RPC code 15 for seconds at a time."""
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("app.blockchain.rpc_client.asyncio.sleep", sleep)
+    replies = [
+        httpx.Response(429, headers={"retry-after": "3"}),
+        httpx.Response(429, json={"error": {"code": 15, "message": "rate limit"}}),
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if replies:
+            return replies.pop(0)
+        return httpx.Response(200, json={"id": body["id"], "result": "0x1"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await RpcClient(client, "https://rpc.invalid").call("eth_chainId", []) == "0x1"
+    assert waits[0] == 3.0  # Retry-After is honoured
+    assert 0.5 <= waits[1] <= 1.0  # then exponential backoff, never an immediate retry
+
+
+@pytest.mark.asyncio
+async def test_rpc_gives_up_after_its_retry_budget() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(RpcError, match="rate limiting"):
+            await RpcClient(client, "https://rpc.invalid", backoff=0).call("eth_chainId", [])

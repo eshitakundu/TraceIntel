@@ -103,6 +103,12 @@ async def run_one(
             report = await check(chain, rpc, decoded, tx.model_dump(by_alias=True))
         except Exception as exc:  # a crash here is a finding, not a skip
             return {**_row(item), "verdict": "error", "error": type(exc).__name__}
+    # The provider failing to answer is not a property of the transaction. The check reports
+    # it as a warn, as it should live; the scoreboard notes it so it can be retried.
+    unreadable = any(
+        g.startswith("Chain state could not be read") or g.endswith("could not complete.")
+        for g in report.coverage_gaps
+    )
     return {
         **_row(item),
         "decoded": decoded.status,
@@ -114,6 +120,7 @@ async def run_one(
         "rules": [r.rule for r in report.reasons],
         "reasons": [r.text for r in report.reasons if r.severity != "allow"][:3],
         "gaps": len(report.coverage_gaps),
+        "unreadable": unreadable,
     }
 
 
@@ -151,6 +158,13 @@ async def main() -> None:
     parser.add_argument("--approvals", type=int, default=60)
     parser.add_argument("--batches", type=int, default=40)
     parser.add_argument("--concurrency", type=int, default=1)
+    parser.add_argument(
+        "--retries",
+        type=int,
+        default=3,
+        help="Rounds of re-checking rows the RPC provider could not serve.",
+    )
+    parser.add_argument("--cooldown", type=float, default=30.0)
     parser.add_argument("--to-block", type=int, help="Scan back from this block (repeatable runs).")
     parser.add_argument("--out", help="Output file name inside evals/results/.")
     args = parser.parse_args()
@@ -161,12 +175,26 @@ async def main() -> None:
         items, first, last = await collect(rpc, args.approvals, args.batches, args.to_block)
         gate = asyncio.Semaphore(args.concurrency)
         rows = await asyncio.gather(*(run_one(chain, rpc, item, gate) for item in items))
+        # A public RPC throttles sustained use; retry what it refused, after a pause, and say so.
+        retried = 0
+        for _ in range(args.retries):
+            failed = [i for i, row in enumerate(rows) if row.get("unreadable")]
+            if not failed:
+                break
+            retried += len(failed)
+            await asyncio.sleep(args.cooldown)
+            for i in failed:
+                rows[i] = await run_one(chain, rpc, items[i], gate)
     out = {
         "date": datetime.now(UTC).date().isoformat(),
         "chain": "ethereum",
         "blocks": [first, last],
         "note": "Mined transactions, each checked against the chain head after it was mined.",
         "summary": summarise(rows),
+        "provider": {
+            "rechecked_after_throttling": retried,
+            "still_unreadable": sum(1 for r in rows if r.get("unreadable")),
+        },
         "cases": rows,
     }
     path = write_results(out, args.out or f"presign-live-{out['date']}.json")
