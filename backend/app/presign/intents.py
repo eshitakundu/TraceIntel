@@ -472,6 +472,7 @@ NO_GRANT_CALLS: tuple[tuple[str, tuple[int, ...] | str | None], ...] = (
     ("modifyLiquiditiesWithoutUnlock(bytes,bytes[])", V4_PLAN),
     ("initializePool((address,address,uint24,int24,address),uint160)", None),
 )
+ZERO_ADDRESS = "0x" + "00" * 20
 NO_GRANT = {selector(sig): (sig, path) for sig, path in NO_GRANT_CALLS}
 TRANSFER_SELECTORS = {selector(sig): sig for sig in TRANSFERS}
 # Every published contract in the registry, on any chain.
@@ -517,6 +518,10 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
             for index in path:
                 value = value[index]
             recipient = str(value).lower()
+            # NonfungiblePositionManager.collect pays address(0) to itself, so a later
+            # unwrapWETH9 or sweepToken in the same multicall can forward the fees.
+            if name == "collect" and recipient == ZERO_ADDRESS:
+                recipient = to
             if not outflows.is_own(recipient, owner, to):
                 flows.append(Outflow(kind="swap_output", recipient=recipient, via=name))
     except (DecodingError, ValueError, OverflowError, TypeError, IndexError) as exc:

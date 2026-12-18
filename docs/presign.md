@@ -255,12 +255,30 @@ sentences) and says whether the model or the rule-based fallback wrote it.
 ## Live scoreboard
 
 `scripts/presign_scoreboard.py` takes the latest 60 approvals and 40 batches on Ethereum
-and runs the same check on each, one at a time (the free RPC throttles parallel reads,
-which shows up as "couldn't verify"). `--to-block` makes a run repeatable. On the same 100
-transactions, the first release gave 12 allow / 81 warn / 7 block and decoded 0 of 40
-batches; now it gives 50 / 49 / 1 and decodes 30. The remaining block is an unlimited
-approval to a private-key account. Transactions are already mined, so each is checked
-against the chain head after it.
+and runs the same check on each, one at a time. `--to-block` makes a run repeatable.
+The free public RPC rate-limits sustained use (HTTP 429). The client backs off and retries,
+and the script re-checks after a cooldown any transaction the provider would not serve.
+The result file records how many it re-checked and how many stayed unreadable (in the
+current run, 29 and 0), so provider outages are never counted as verdicts.
+
+On the same 100 transactions (blocks 26494216–26494223):
+
+| Version | allow | warn | block | batches decoded |
+|---|---|---|---|---|
+| First release (`presign-live-before.json`) | 12 | 81 | 7 | 0 / 40 |
+| Batch decoding (`presign-live-after.json`) | 50 | 49 | 1 | 30 / 40 |
+| Current (`presign-live-current.json`) | 53 | 46 | 1 | 29 / 40 |
+
+From the second to the current version, 15 verdicts changed, each for a stated reason:
+
+- **Allow → warn (5).** Four batches send tokens to someone other than the signer. The
+  earlier version cleared them because nothing was *approved*. The fifth is a multicall
+  that holds a call the decoder doesn't inspect; it had been cleared as a whole.
+- **Warn → allow (10).** Unlimited approvals to published protocol contracts no longer
+  warn on the amount alone.
+
+The remaining block is an unlimited approval to a private-key account. Transactions are
+already mined, so each is checked against the chain head after it.
 
 ## Limits
 

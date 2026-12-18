@@ -36,7 +36,7 @@ Unit tests for every decoder format, outflow source and rule are in `backend/tes
 
 A false relaxation is a warn or block case that came out allow. `scripts/verify_intent_live.py` adds the model row.
 
-**Live scoreboard.** `scripts/presign_scoreboard.py --to-block N` checks the last 60 approvals and 40 batches before block N on mainnet. `results/presign-live-before.json` and `presign-live-after.json` are the same 100 transactions on the first release and now.
+**Live scoreboard.** `scripts/presign_scoreboard.py --to-block N` checks the last 60 approvals and 40 batches before block N on mainnet. `results/presign-live-before.json`, `presign-live-after.json` and `presign-live-current.json` are the same 100 transactions on the first release, after batch decoding, and now: 12 / 81 / 7, 50 / 49 / 1 and 53 / 46 / 1 (allow / warn / block). Transactions the public RPC refused under rate limiting are re-checked after a cooldown; the file records how many (29 re-checked, 0 left unreadable). [Details](../docs/presign.md#live-scoreboard).
 
 "Grounded" means every claim in the briefing exists verbatim in the code-built catalog and every evidence ID it cites exists in the report. The same scenarios run as individual pytest cases in `backend/tests/test_agents.py`.
 

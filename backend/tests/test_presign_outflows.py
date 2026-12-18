@@ -99,3 +99,20 @@ def test_messages() -> None:
 def test_delegatecall_scan_skips_push_data() -> None:
     assert has_opcode("0x6000f4", 0xF4)
     assert not has_opcode("0x61f4f400", 0xF4)  # PUSH2 0xf4f4, then STOP
+
+
+def test_position_manager_collect_to_zero_keeps_fees_in_the_contract() -> None:
+    """NonfungiblePositionManager.collect treats recipient address(0) as itself, so the
+    multicall can unwrap the WETH to the caller next. Seen on mainnet; was a false warning."""
+    manager = "0xc36442b4a4522e871399cd717abdd847ab11fe88"
+    sig = "collect((uint256,address,uint128,uint128))"
+    params = (1, "0x" + "00" * 20, 2**128 - 1, 2**128 - 1)
+    kept = call(sig, ["(uint256,address,uint128,uint128)"], [params])
+    unwrap = call("unwrapWETH9(uint256,address)", ["uint256", "address"], [0, OWNER])
+    batch = call(
+        "multicall(bytes[])", ["bytes[]"], [[bytes.fromhex(kept[2:]), bytes.fromhex(unwrap[2:])]]
+    )
+    assert decode_transaction_intent(tx(manager, batch)).outflows == ()
+    paid = call(sig, ["(uint256,address,uint128,uint128)"], [(1, KEY, 1, 1)])
+    (flow,) = decode_transaction_intent(tx(manager, paid)).outflows
+    assert flow.recipient == KEY
