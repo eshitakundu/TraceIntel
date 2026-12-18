@@ -180,7 +180,6 @@ export function RiskEvidence({ report }: { report: Report }) {
             <span className={"severity " + signal.severity}>
               {signal.severity}
             </span>
-            <span className="points">+{signal.score} rule points</span>
           </div>
           <h3>{signal.title}</h3>
           <p>{signal.description}</p>

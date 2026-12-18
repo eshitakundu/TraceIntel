@@ -67,6 +67,7 @@ export function ExposureMetrics({ report }: { report: Report }) {
   const unknown = permissions.filter(
     (p) => p.permission_active === null,
   ).length;
+  const indicators = report.risk.signals.filter((s) => s.score > 0).length;
   const checked = report.coverage.filter(
     (c) => c.status === "available",
   ).length;
@@ -75,16 +76,16 @@ export function ExposureMetrics({ report }: { report: Report }) {
       <article className={"metric-card historical " + report.risk.level}>
         <span className="label">THEN / HISTORICAL TRANSACTION RISK</span>
         <div className="metric-value">
-          {report.risk.score}
-          <small>/100</small>
+          {indicators}
+          <small>{indicators === 1 ? "indicator" : "indicators"}</small>
           <span className={"badge " + report.risk.level}>
             {report.risk.level}
           </span>
         </div>
-        <span className="meter" aria-hidden="true">
-          <i style={meter(report.risk.score / 100)} />
-        </span>
-        <p>Indicators in the original transaction. Not a safety rating.</p>
+        <p>
+          Indicators in the original transaction; the level is the most severe
+          one. Not a safety rating.
+        </p>
       </article>
       <article className="metric-card current">
         <span className="label">NOW / CURRENT APPROVAL EXPOSURE</span>

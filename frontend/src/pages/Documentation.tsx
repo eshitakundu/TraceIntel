@@ -119,9 +119,10 @@ export default function Documentation({
             </table>
           </div>
           <p className="note">
-            Sum the highest contribution for each rule code, capped at 100.
-            Repeated logs cannot multiply a rule. Bands: 0 minimal, 1–19 low,
-            20–49 moderate, 50–79 high, 80–100 critical.
+            The level is the most severe indicator that contributes points:
+            high, moderate (medium) or low, and minimal when none does. Points
+            are not added into a scale, because the rules are not calibrated
+            against each other; the API still reports their sum as score.
           </p>
         </>
       ) : (
