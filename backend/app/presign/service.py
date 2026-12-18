@@ -18,6 +18,7 @@ from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.base import FrozenModel
 from app.models.blockchain import Evidence
 from app.models.interpretation import CitedClaim, ReportDraft, ToolName
+from app.presign.expectation import Expectation, baseline_reading, compare
 from app.presign.intents import Decoded, Intent, Listing, ListingItem, unlimited
 from app.presign.outflows import Outflow
 from app.presign.reads import State, read_state
@@ -50,6 +51,15 @@ class Explanation(FrozenModel):
     reason: str | None = None
 
 
+class RequestReading(FrozenModel):
+    """How the user's request was read, and by whom."""
+
+    author: Literal["model", "baseline"]
+    model: str | None = None
+    expectation: Expectation
+    reason: str | None = None
+
+
 class PresignReport(FrozenModel):
     verdict: Severity
     headline: str
@@ -64,6 +74,7 @@ class PresignReport(FrozenModel):
     block: BlockRef | None
     checks: tuple[CheckStep, ...]
     explanation: Explanation | None = None
+    request: RequestReading | None = None
     duration_ms: int
     note: str = "Read-only check. Nothing was signed or sent."
 
@@ -375,6 +386,37 @@ def listing_claim(listing: Listing) -> CitedClaim:
     )
 
 
+async def read_request(request: str, settings: Any, llm: Any) -> RequestReading:
+    try:
+        from app.presign.reader import read_request as model_read  # loads NOOA
+    except ImportError:  # NOOA needs fcntl/SIGUSR2 (Linux or macOS)
+        return RequestReading(
+            author="baseline",
+            expectation=baseline_reading(request),
+            reason="Model reading needs Linux or macOS. Read with rules.",
+        )
+    return await model_read(request, settings, llm)
+
+
+def request_claim(reading: RequestReading) -> CitedClaim:
+    """The reading, in words built only from grounded values."""
+    e = reading.expectation
+    parts = [f"Your request was read as: {e.action.replace('_', ' ')}"]
+    if e.amount:
+        parts.append(f"{e.amount} {safe_label(e.asset) or ''}".rstrip())
+    if e.recipients:
+        parts.append("to " + ", ".join(short(a) for a in e.recipients))
+    if e.avoid:
+        parts.append("never to " + ", ".join(short(a) for a in e.avoid))
+    if e.min_price:
+        parts.append(f"for at least {e.min_price}")
+    return CitedClaim(
+        id="request",
+        text=" ".join(parts) + f" (read by the {reading.author}).",
+        evidence_ids=("request",),
+    )
+
+
 async def check(
     chain: Chain,
     rpc: RpcClient,
@@ -383,7 +425,10 @@ async def check(
     explain: bool = False,
     llm: Any = None,
     settings: Any = None,
+    request: str | None = None,
 ) -> PresignReport:
+    """Check a payload. With `request`, the user's own words are read (by a model when one
+    is configured) and compared with the payload; see expectation.py for what that may do."""
     started = time.monotonic()
     catalog = Catalog()
     evidence: list[Evidence] = [
@@ -449,12 +494,28 @@ async def check(
             gaps += [f"{facts.pid}: {e}" for e in facts.state.errors]
     for index, gap in enumerate(dict.fromkeys(gaps)):
         catalog.add(CitedClaim(id=f"gap:{index}", text=gap, evidence_ids=()))
+    reading = request_check = None
+    if request:
+        reading = await read_request(request, settings, llm)
+        evidence.append(
+            Evidence(
+                id="request",
+                source="user request",
+                description="The user's request as passed by the agent, and how it was read",
+                data_json=json.dumps(
+                    {"request": request[:1000], "reading": reading.model_dump(mode="json")}
+                ),
+            )
+        )
+        catalog.add(request_claim(reading))
+        request_check = compare(reading.expectation, decoded, [f.intent for f in items], request)
     decision, reasons = evaluate(
         decoded,
         chain.chain_id,
         items,
         set(catalog.by_id()),
         block.timestamp if block else None,
+        request_check,
     )
     for index, reason in enumerate(reasons):
         support = [catalog.by_id()[c] for c in reason.claim_ids if c in catalog.by_id()]
@@ -499,5 +560,6 @@ async def check(
         block=block,
         checks=tuple(checks),
         explanation=explanation,
+        request=reading,
         duration_ms=_ms(started),
     )

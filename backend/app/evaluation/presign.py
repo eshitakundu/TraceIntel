@@ -671,13 +671,24 @@ def decode(scenario: PresignScenario) -> tuple[Decoded, dict[str, Any]]:
     return decode_signature(scenario.typed, OWNER), scenario.typed
 
 
+OFFLINE = Settings(
+    llm_provider="openrouter",
+    openrouter_api_key=SecretStr(""),
+    nvidia_api_key=SecretStr(""),
+)
+
+
 async def run_check(
     world: ChainState,
     decoded: Decoded,
     payload: dict[str, Any],
     explain: bool = False,
     llm: Any = None,
+    request: str | None = None,
+    settings: Settings | None = None,
 ) -> PresignReport:
+    """The real check against a scripted chain. Offline (no model key) unless settings
+    are given."""
     async with httpx.AsyncClient(transport=scripted_chain(world)) as client:
         rpc = RpcClient(client, "https://scenario.invalid")
         return await check(
@@ -687,11 +698,8 @@ async def run_check(
             payload,
             explain=explain,
             llm=llm,
-            settings=Settings(
-                llm_provider="openrouter",
-                openrouter_api_key=SecretStr(""),
-                nvidia_api_key=SecretStr(""),
-            ),
+            settings=settings or OFFLINE,
+            request=request,
         )
 
 

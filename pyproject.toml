@@ -44,5 +44,5 @@ packages = ["app"]
 
 [[tool.mypy.overrides]]
 # NOOA strategies implement these methods; their bodies are intentionally empty.
-module = ["app.agents.planner", "app.agents.reporter", "app.presign.explain"]
+module = ["app.agents.planner", "app.agents.reporter", "app.presign.explain", "app.presign.reader"]
 disable_error_code = ["empty-body"]

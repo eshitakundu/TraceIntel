@@ -8,13 +8,16 @@ fire as "could not verify", they never let a payload through.
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from app.agents.catalog import short
 from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
 from app.models.base import FrozenModel
 from app.presign.intents import Decoded, Intent, Listing, unlimited
 from app.presign.reads import State
+
+if TYPE_CHECKING:
+    from app.presign.expectation import RequestCheck
 
 Severity = Literal["allow", "warn", "block"]
 RANK: dict[Severity, int] = {"allow": 0, "warn": 1, "block": 2}
@@ -77,7 +80,7 @@ def _date(timestamp: int) -> str:
         return "never"
 
 
-def listing_reasons(listing: Listing) -> list[Reason]:
+def listing_reasons(listing: Listing, price_ok: bool = False) -> list[Reason]:
     """A Seaport order is a sale: rules check the signer is paid, and paid more than others."""
     paid = {(i.token, i.item_type) for i in listing.proceeds if int(i.amount_raw) > 0}
     if not paid:
@@ -111,6 +114,15 @@ def listing_reasons(listing: Listing) -> list[Reason]:
                     claim_ids=("listing",),
                 )
             ]
+    if price_ok:
+        return [
+            Reason(
+                rule="LISTING",
+                severity="allow",
+                text="Signing this lists your items at no less than the price in your request.",
+                claim_ids=("listing", "request"),
+            )
+        ]
     return [
         Reason(
             rule="LISTING",
@@ -122,10 +134,11 @@ def listing_reasons(listing: Listing) -> list[Reason]:
     ]
 
 
-def outflow_reasons(decoded: Decoded) -> list[Reason]:
+def outflow_reasons(decoded: Decoded, matched: set[int] | None = None) -> list[Reason]:
+    """SENDS_ASSETS for every outflow, except those the user's request names (matched)."""
     reasons: list[Reason] = []
     for index, flow in enumerate(decoded.outflows):
-        if flow.kind == "listing" or flow.recipient is None:
+        if flow.kind == "listing" or flow.recipient is None or index in (matched or set()):
             continue
         if flow.kind == "fee":
             reasons.append(
@@ -149,7 +162,9 @@ def outflow_reasons(decoded: Decoded) -> list[Reason]:
     return reasons
 
 
-def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
+def payload_reasons(
+    decoded: Decoded, chain_id: int, request: "RequestCheck | None" = None
+) -> list[Reason]:
     reasons: list[Reason] = []
     if decoded.blind:
         reasons.append(
@@ -191,8 +206,10 @@ def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
             )
         )
     if decoded.listing is not None:
-        reasons += listing_reasons(decoded.listing)
-    reasons += outflow_reasons(decoded)
+        reasons += listing_reasons(decoded.listing, bool(request and request.listing_price_ok))
+    reasons += outflow_reasons(decoded, request.relaxed_outflows if request else None)
+    if request is not None:
+        reasons += request.reasons
     if decoded.partial:
         reasons.append(
             Reason(
@@ -415,8 +432,9 @@ def evaluate(
     items: list[Facts],
     claims: set[str],
     block_timestamp: int | None,
+    request: "RequestCheck | None" = None,
 ) -> tuple[Severity, list[Reason]]:
-    reasons = payload_reasons(decoded, chain_id)
+    reasons = payload_reasons(decoded, chain_id, request)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)
     # Most severe first; then keep the order the rules were written in.
