@@ -12,7 +12,7 @@ from typing import Any
 from eth_abi.exceptions import DecodingError
 from eth_utils.crypto import keccak
 
-from app.blockchain.exposure_analyzer import _label, _uint
+from app.blockchain.exposure_analyzer import decode_label, decode_uint
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.blockchain import Evidence
 from app.presign.intents import PERMIT2, Intent
@@ -45,6 +45,18 @@ def arg(address: str) -> str:
     return address[2:].lower().zfill(64)
 
 
+@dataclass(frozen=True)
+class ReadError:
+    """A read that failed or answered in a non-standard way. `read` names the query, so
+    rules can tell a missing balance (unverifiable) from a missing symbol (cosmetic)."""
+
+    read: str
+    detail: str = "unavailable or non-standard"
+
+    def __str__(self) -> str:
+        return f"{self.read} {self.detail}"
+
+
 @dataclass
 class State:
     """What the chain says now about one intent's owner, token and spender."""
@@ -60,11 +72,11 @@ class State:
     is_nft: bool = False
     symbol: str | None = None
     decimals: int | None = None
-    errors: list[str] = field(default_factory=list)
+    errors: list[ReadError] = field(default_factory=list)
 
     @property
     def unverified(self) -> list[str]:
-        return [e for e in self.errors if e.split(" ")[0].rstrip(":") in REQUIRED]
+        return [str(e) for e in self.errors if e.read in REQUIRED]
 
 
 async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tuple[State, Evidence]:
@@ -109,23 +121,23 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
                 if name == "target_code":
                     state.target_has_code = has_code
                 elif not has_code:
-                    state.errors.append("token_code: the token address has no contract code")
+                    state.errors.append(ReadError("token_code", "shows no contract at the token"))
             elif name == "permit2_allowance":
                 if not isinstance(raw, str) or len(raw) != 2 + 64 * 3:
                     raise ValueError("non-standard Permit2 response")
                 state.allowance = int(raw[2:66], 16)
                 state.permit2_expiration = int(raw[66:130], 16)
             elif name == "operator":
-                value = int(_uint(raw))
+                value = int(decode_uint(raw))
                 if value > 1:
                     raise ValueError("non-boolean response")
                 state.operator_approved = bool(value)
             elif name == "erc721":
-                state.is_nft = int(_uint(raw)) == 1
+                state.is_nft = int(decode_uint(raw)) == 1
             elif name == "symbol":
-                state.symbol = _label(raw)
+                state.symbol = decode_label(raw)
             else:
-                value = int(_uint(raw))
+                value = int(decode_uint(raw))
                 if name == "decimals":
                     if value > 255:
                         raise ValueError("invalid decimals")
@@ -139,10 +151,10 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
         except (RpcError, ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
             # Most ERC-20s have no supportsInterface, so no answer there is not a gap.
             if name != "erc721":
-                state.errors.append(f"{name} unavailable or non-standard")
+                state.errors.append(ReadError(name))
 
     await asyncio.gather(*(read(n, m, p) for n, (m, p) in queries.items()))
-    state.errors.sort()
+    state.errors.sort(key=str)
     evidence = Evidence(
         id=eid,
         source="eth_getCode / eth_call balanceOf, allowance, isApprovedForAll",
@@ -156,7 +168,7 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
                 "block": tag,
                 "queries": queries,
                 "results": results,
-                "errors": state.errors,
+                "errors": [str(e) for e in state.errors],
             }
         ),
     )

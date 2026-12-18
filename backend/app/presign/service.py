@@ -7,22 +7,25 @@ claims this module wrote, and cannot change the verdict.
 import asyncio
 import json
 import time
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
 from app.agents.catalog import Catalog, amount, safe_label, short
-from app.agents.tools import TOOLS, ToolContext, ToolResult
+from app.agents.tools import TOOLS, SpenderFacts, ToolContext, ToolResult
 from app.blockchain.chains import Chain
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.base import FrozenModel
 from app.models.blockchain import Evidence
-from app.models.exposure import CurrentPermissionState, HistoricalPermission, PersistentExposure
 from app.models.interpretation import CitedClaim, ReportDraft, ToolName
-from app.presign.intents import Decoded, Intent, unlimited
+from app.presign.intents import Decoded, Intent, Listing, ListingItem, unlimited
+from app.presign.outflows import Outflow
 from app.presign.reads import State, read_state
 from app.presign.rules import Facts, Reason, Severity, evaluate
 
 CHECK_TIMEOUT = 20
+# Dating an unknown spender walks past blocks, so tools get more time than a single read.
+TOOL_TIMEOUT = 12
 
 
 class BlockRef(FrozenModel):
@@ -51,7 +54,7 @@ class PresignReport(FrozenModel):
     verdict: Severity
     headline: str
     chain: str
-    source: Literal["transaction", "signature"]
+    source: Literal["transaction", "signature", "message"]
     function: str | None
     intents: tuple[Intent, ...]
     reasons: tuple[Reason, ...]
@@ -199,44 +202,26 @@ def expand(ids: list[str], catalog: Catalog) -> tuple[CitedClaim, ...]:
     return tuple(claims[i] for i in dict.fromkeys(ids) if i in claims)
 
 
+class BlockMoved(Exception):
+    """The pinned block stopped being canonical while it was being read."""
+
+
 def tool_context(
     rpc: RpcClient, chain: Chain, items: list[Facts], tag: Any, block: BlockRef
 ) -> ToolContext:
-    """The shared spender tools take permission IDs. Each intent becomes a target whose
-    only field the tools read is the spender."""
-    targets = {}
-    now = datetime.now(UTC)
-    for facts in items:
-        i = facts.intent
-        targets[facts.pid] = PersistentExposure(
-            id=facts.pid,
-            historical=HistoricalPermission(
-                token=i.token,
-                owner=i.owner,
-                spender=i.spender,
-                allowance_raw=i.amount_raw or "1",
-                unlimited=i.unlimited,
-                block_number=block.number,
-                timestamp=block.timestamp,
-                evidence_ids=("input",),
-                owner_role="sender",
-            ),
-            current=CurrentPermissionState(checked_at=now),
-            status="ACTIVE",
-            permission_active=True,
-            summary="Proposed permission (not signed).",
-            evidence_ids=("input",),
-        )
+    """The shared spender tools, pointed at each proposed spender. No approval exists yet,
+    so there is no history to compare; unknown spenders are dated from the pinned block."""
     return ToolContext(
         rpc=rpc,
         chain_id=chain.chain_id,
         chain_name=chain.name,
         prefix="presign",
-        targets=targets,
         contracts={},
         evidence={},
+        spenders={facts.pid: facts.intent.spender for facts in items},
         tag=tag,
         compare_history=False,
+        head=(block.number, block.timestamp),
     )
 
 
@@ -245,10 +230,149 @@ async def run_tool(
 ) -> tuple[ToolName, str, ToolResult | None, int]:
     started = time.monotonic()
     try:
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(TOOL_TIMEOUT):
             return tool, pid, await TOOLS[tool](ctx, pid), _ms(started)
     except (RpcError, ValueError, TypeError, KeyError, TimeoutError):
         return tool, pid, None, _ms(started)
+
+
+@dataclass
+class ChainRead:
+    """Everything read from the chain for one check, at one pinned block."""
+
+    block: BlockRef
+    evidence: list[Evidence] = field(default_factory=list)
+    claims: list[CitedClaim] = field(default_factory=list)
+    checks: list[CheckStep] = field(default_factory=list)
+    gaps: list[str] = field(default_factory=list)
+    state_ids: dict[str, str] = field(default_factory=dict)
+
+
+async def pin_block(rpc: RpcClient) -> BlockRef:
+    latest = await rpc.call("eth_getBlockByNumber", ["latest", False])
+    return BlockRef(
+        number=int(latest["number"], 16),
+        hash=latest["hash"],
+        timestamp=int(latest["timestamp"], 16),
+    )
+
+
+async def investigate(ctx: ToolContext, granting: list[Facts], read: ChainRead) -> None:
+    """Run spender_profile and known_spender on every spender, then upgrade_control on the
+    proxies. Facts go onto each intent; a tool that fails leaves its spender unverified."""
+    by_pid = {f.pid: f for f in granting}
+    first: tuple[ToolName, ...] = ("spender_profile", "known_spender")
+    pending: list[tuple[ToolName, str]] = [(tool, f.pid) for f in granting for tool in first]
+    while pending:
+        results = await asyncio.gather(*(run_tool(ctx, t, p) for t, p in pending))
+        pending = []
+        for tool, pid, result, duration in results:
+            facts = by_pid[pid]
+            read.checks.append(
+                CheckStep(
+                    name=tool,
+                    permission_id=pid,
+                    status="ok" if result else "error",
+                    duration_ms=duration,
+                )
+            )
+            if result is None:
+                facts.failed_tools.append(tool)
+                read.gaps.append(f"{tool} for {pid} could not complete.")
+                continue
+            facts.spender.update(result.facts)
+            read.claims += result.claims
+            read.evidence += result.evidence
+            if tool == "spender_profile" and result.facts.get("proxy"):
+                pending.append(("upgrade_control", pid))
+
+
+async def read_chain(
+    rpc: RpcClient, chain: Chain, readable: list[Facts], granting: list[Facts]
+) -> ChainRead:
+    """Pin a block, read owner and token state for every intent, investigate every spender,
+    then check the block is still canonical. Raises BlockMoved if it is not."""
+    block = await pin_block(rpc)
+    tag = {"blockHash": block.hash, "requireCanonical": True}
+    read = ChainRead(block=block)
+    read.evidence.append(
+        Evidence(
+            id="presign:block",
+            source="eth_getBlockByNumber",
+            description="Pinned block for every read, revalidated afterwards",
+            data_json=block.model_dump_json(),
+        )
+    )
+    states = await asyncio.gather(
+        *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in readable)
+    )
+    for facts, (state, item) in zip(readable, states, strict=True):
+        facts.state = state
+        read.state_ids[facts.pid] = item.id
+        read.evidence.append(item)
+        if state.is_nft:
+            # approve(x, id) on an ERC-721 collection grants that token.
+            facts.intent = facts.intent.model_copy(update={"grants": True})
+            granting.append(facts)
+    await investigate(tool_context(rpc, chain, granting, tag, block), granting, read)
+    after = await rpc.call("eth_getBlockByNumber", [hex(block.number), False])
+    if not after or after.get("hash") != block.hash:
+        raise BlockMoved
+    return read
+
+
+def outflow_claim(index: int, flow: Outflow, chain: Chain) -> CitedClaim:
+    what = {
+        "native": f"{chain.native_symbol}",
+        "token": f"token {short(flow.asset or '')}",
+        "token_or_nft": f"token or NFT {short(flow.asset or '')}",
+        "nft": f"NFTs of collection {short(flow.asset or '')}",
+        "swap_output": "the swap's output",
+        "position": "the new liquidity position NFT",
+        "fee": "a share of the output",
+        "listing": "",
+    }[flow.kind]
+    if flow.kind == "native" and flow.amount_raw is not None:
+        what = amount(flow.amount_raw, 18, False) + f" {chain.native_symbol}"
+    elif flow.amount_raw is not None and flow.kind in ("token", "token_or_nft"):
+        what = f"{flow.amount_raw} base units of {what}"
+    if flow.token_id is not None:
+        what += f" (ID {flow.token_id})"
+    return CitedClaim(
+        id=f"o{index}",
+        text=f"{flow.via} would send {what} to {short(flow.recipient or '')}, which is not "
+        "the signer.",
+        evidence_ids=("input",),
+    )
+
+
+def listing_claim(listing: Listing) -> CitedClaim:
+    def items(group: tuple[ListingItem, ...]) -> str:
+        names = {
+            0: "native currency",
+            1: "token",
+            2: "NFT",
+            3: "multi-token",
+            4: "NFT",
+            5: "multi-token",
+        }
+        return (
+            ", ".join(
+                f"{i.amount_raw} base units of {names[i.item_type]} {short(i.token)}"
+                + (f" #{i.identifier}" if i.item_type >= 2 else "")
+                for i in group
+            )
+            or "nothing"
+        )
+
+    others = len(listing.to_others)
+    return CitedClaim(
+        id="listing",
+        text=f"Signing this Seaport order gives {items(listing.offer)} for "
+        f"{items(listing.proceeds)} paid to the signer"
+        + (f", plus {others} payment(s) to other addresses." if others else "."),
+        evidence_ids=("input",),
+    )
 
 
 async def check(
@@ -265,7 +389,11 @@ async def check(
     evidence: list[Evidence] = [
         Evidence(
             id="input",
-            source="transaction" if decoded.source == "transaction" else "EIP-712 typed data",
+            source={
+                "transaction": "transaction",
+                "signature": "EIP-712 typed data",
+                "message": "personal_sign message",
+            }[decoded.source],
             description="The unsigned payload as submitted",
             data_json=json.dumps(payload, default=str)[:20_000],
         )
@@ -281,6 +409,11 @@ async def check(
             evidence_ids=("input",),
         )
     )
+    for index, flow in enumerate(decoded.outflows):
+        if flow.kind != "listing":
+            catalog.add(outflow_claim(index, flow, chain))
+    if decoded.listing is not None:
+        catalog.add(listing_claim(decoded.listing))
     items = [Facts(pid=f"p{i}", intent=intent) for i, intent in enumerate(decoded.intents)]
     granting = [f for f in items if f.intent.grants]
     readable = [f for f in items if f.intent.grants or f.intent.may_be_nft]
@@ -291,81 +424,24 @@ async def check(
     if readable:
         try:
             async with asyncio.timeout(CHECK_TIMEOUT):
-                latest = await rpc.call("eth_getBlockByNumber", ["latest", False])
-                block = BlockRef(
-                    number=int(latest["number"], 16),
-                    hash=latest["hash"],
-                    timestamp=int(latest["timestamp"], 16),
-                )
-                tag = {"blockHash": block.hash, "requireCanonical": True}
-                evidence.append(
-                    Evidence(
-                        id="presign:block",
-                        source="eth_getBlockByNumber",
-                        description="Pinned block for every read, revalidated afterwards",
-                        data_json=block.model_dump_json(),
-                    )
-                )
-                read = await asyncio.gather(
-                    *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in readable)
-                )
-                for facts, (state, item) in zip(readable, read, strict=True):
-                    facts.state = state
-                    state_ids[facts.pid] = item.id
-                    evidence.append(item)
-                    if state.is_nft:
-                        facts.intent = facts.intent.model_copy(update={"grants": True})
-                        granting.append(facts)
-                ctx = tool_context(rpc, chain, granting, tag, block)
-                tool_evidence: list[Evidence] = []
-                tool_claims: list[CitedClaim] = []
-                first: tuple[ToolName, ...] = ("spender_profile", "known_spender")
-                pending: list[tuple[ToolName, str]] = [
-                    (tool, f.pid) for f in granting for tool in first
-                ]
-                by_pid = {f.pid: f for f in granting}
-                while pending:
-                    results = await asyncio.gather(*(run_tool(ctx, t, p) for t, p in pending))
-                    pending = []
-                    for tool, pid, result, duration in results:
-                        facts = by_pid[pid]
-                        checks.append(
-                            CheckStep(
-                                name=tool,
-                                permission_id=pid,
-                                status="ok" if result else "error",
-                                duration_ms=duration,
-                            )
-                        )
-                        if result is None:
-                            facts.failed_tools.append(tool)
-                            gaps.append(f"{tool} for {pid} could not complete.")
-                            continue
-                        facts.spender.update(result.facts)
-                        tool_claims += result.claims
-                        tool_evidence += result.evidence
-                        if tool == "spender_profile" and result.facts.get("proxy"):
-                            pending.append(("upgrade_control", pid))
-                after = await rpc.call("eth_getBlockByNumber", [hex(block.number), False])
-                if not after or after.get("hash") != block.hash:
-                    raise ValueError("block changed during reads")
-                evidence += tool_evidence
-                for claim in tool_claims:
-                    catalog.add(claim)
-        except (RpcError, ValueError, TypeError, KeyError, TimeoutError) as exc:
+                read = await read_chain(rpc, chain, readable, granting)
+            block, checks, gaps, state_ids = read.block, read.checks, read.gaps, read.state_ids
+            evidence += read.evidence
+            for claim in read.claims:
+                catalog.add(claim)
+        except (RpcError, ValueError, TypeError, KeyError, TimeoutError, BlockMoved) as exc:
             # Inconsistent or partial state is not evidence. Every granting intent becomes
             # unverifiable, which the rules turn into warn (or block on other grounds).
             gaps.append(
                 "Chain state could not be read consistently"
-                + (" (the block changed during reads)." if "block changed" in str(exc) else ".")
+                + (" (the block changed during reads)." if isinstance(exc, BlockMoved) else ".")
             )
-            block = None
-            evidence = evidence[:1]
-            state_ids.clear()
-            checks.clear()
-            catalog = Catalog(claims=[catalog.by_id()["input"]])
             for facts in readable:
-                facts.state, facts.spender, facts.failed_tools = None, {}, ["spender_profile"]
+                facts.state, facts.spender, facts.failed_tools = (
+                    None,
+                    SpenderFacts(),
+                    ["spender_profile"],
+                )
     for facts in items:
         for claim in intent_claims(facts, "input", state_ids.get(facts.pid)):
             catalog.add(claim)

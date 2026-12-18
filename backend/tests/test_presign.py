@@ -30,7 +30,7 @@ from app.presign.intents import (
     decode_transaction_intent,
     decode_typed_data,
 )
-from app.presign.reads import State
+from app.presign.reads import ReadError, State
 from app.presign.rules import Facts, evaluate
 from eth_utils.crypto import keccak
 
@@ -179,11 +179,11 @@ def test_missing_spender_facts_never_allow() -> None:
 
 
 def test_unread_state_never_allows() -> None:
-    state = State(target_has_code=True, errors=["balance unavailable or non-standard"])
+    state = State(target_has_code=True, errors=[ReadError("balance")])
     decoded, items = facts(approve(UNISWAP_V3_ROUTER, 5), state, kind="contract", known="R")
     assert rules_of(decoded, items) == ("warn", ["COULD_NOT_VERIFY"])
     # Labels are cosmetic: a missing symbol does not make the check unverifiable.
-    state = State(target_has_code=True, errors=["symbol unavailable or non-standard"])
+    state = State(target_has_code=True, errors=[ReadError("symbol")])
     decoded, items = facts(approve(UNISWAP_V3_ROUTER, 5), state, kind="contract", known="R")
     assert rules_of(decoded, items) == ("allow", [])
 
@@ -220,7 +220,10 @@ def test_increase_needs_the_current_allowance() -> None:
     assert rules_of(decoded, items) == ("warn", ["COULD_NOT_VERIFY"])
     state = State(target_has_code=True, balance=1, allowance=MAX - 2)
     decoded, items = facts(data, state, kind="contract", known="R")
-    assert rules_of(decoded, items) == ("warn", ["UNLIMITED_AMOUNT"])
+    # Unlimited to a published protocol: the advice stays, but it is not a warning.
+    assert rules_of(decoded, items) == ("allow", ["UNLIMITED_AMOUNT"])
+    decoded, items = facts(tx(call("0x39509351", SPENDER, 5)), state, kind="contract")
+    assert rules_of(decoded, items) == ("warn", ["UNKNOWN_SPENDER", "UNLIMITED_AMOUNT"])
 
 
 def test_nft_operator_rules() -> None:
@@ -350,7 +353,11 @@ async def test_mcp_tools_are_listed_read_only() -> None:
     from app.presign.mcp_server import server
 
     tools = {t.name: t for t in await server.list_tools()}
-    assert set(tools) == {"check_approval_before_signing", "check_signature_before_signing"}
+    assert set(tools) == {
+        "check_approval_before_signing",
+        "check_signature_before_signing",
+        "check_message_before_signing",
+    }
     for tool in tools.values():
         assert tool.annotations is not None and tool.annotations.readOnlyHint is True
 
