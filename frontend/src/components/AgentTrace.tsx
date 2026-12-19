@@ -46,8 +46,8 @@ export default function AgentTrace({ report }: { report: Report }) {
           <p className="trace-totals">
             {investigation
               ? (investigation.planner === "model"
-                  ? "AI-planned investigation"
-                  : "Baseline-planned investigation") + " · "
+                  ? "Planned by a model"
+                  : "Planned by rules") + " · "
               : ""}
             {traceSummary(
               trace,

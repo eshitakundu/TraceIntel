@@ -20,20 +20,6 @@ export default function DemoWalkthrough() {
           Follow a real transaction from its original approval to today&apos;s
           allowance, spender changes and cited revoke advice.
         </p>
-        <dl className="walkthrough-proof">
-          <div>
-            <dt>Then</dt>
-            <dd>Decode the approval</dd>
-          </div>
-          <div>
-            <dt>Now</dt>
-            <dd>Check live exposure</dd>
-          </div>
-          <div>
-            <dt>Decision</dt>
-            <dd>Explain what to do</dd>
-          </div>
-        </dl>
         <div className="walkthrough-actions">
           <a href={DRIVE_URL} target="_blank" rel="noreferrer">
             Open in Drive
@@ -48,7 +34,6 @@ export default function DemoWalkthrough() {
           loading="lazy"
           referrerPolicy="strict-origin-when-cross-origin"
           allow="autoplay; fullscreen"
-          allowFullScreen
         />
       </div>
     </section>

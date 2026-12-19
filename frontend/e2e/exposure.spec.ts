@@ -53,9 +53,9 @@ test("shows separate historical risk and current exposure with working evidence 
   );
   await page.goto("/reports/" + fixture.id);
   await expect(
-    page.getByText("THEN / HISTORICAL TRANSACTION RISK"),
+    page.getByText("THEN / RISK WHEN SIGNED"),
   ).toBeVisible();
-  await expect(page.getByText("NOW / CURRENT APPROVAL EXPOSURE")).toBeVisible();
+  await expect(page.getByText("NOW / WHAT IT CAN STILL SPEND")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Then → Now" })).toBeVisible();
   // The agent's answer leads the report, and every action cites evidence.
   await expect(

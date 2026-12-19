@@ -86,7 +86,9 @@ export default function Documentation({
   return (
     <article className="document trace-light-page reference-page">
       <div className="eyebrow">
-        {kind === "methodology" ? "How TraceIntel reasons" : "How TraceIntel is built"}
+        {kind === "methodology"
+          ? "How TraceIntel reasons"
+          : "How TraceIntel is built"}
       </div>
       <h1>
         {kind === "methodology"

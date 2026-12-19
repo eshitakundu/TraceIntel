@@ -31,7 +31,7 @@ const sections = [
 ] as const;
 const sectionNames: Record<string, string> = {
   exposure: "Then → Now",
-  interpretation: "Agent trace",
+  interpretation: "Investigation",
   risk: "Historical risk",
   coverage: "Evidence coverage",
   evidence: "Technical evidence",
@@ -124,17 +124,15 @@ export default function ReportPage() {
       <div className="report-topline">
         <Link to="/">← New analysis</Link>
         <span className="label">
-          {savedReport ? "RECORDED REPORT · OFFLINE SAFE" : "SAVED REPORT"}
+          {savedReport ? "Recorded example" : "Saved report"}
         </span>
       </div>
       <section className="report-header">
         <div>
-          <div className="eyebrow">
-            {report.chain.toUpperCase()} / TRANSACTION REPORT
-          </div>
-          <h1>Transaction intelligence.</h1>
+          <div className="eyebrow">{report.chain.toUpperCase()}</div>
+          <h1>Transaction report.</h1>
           <p className="report-subtitle">
-            What changed then. What remains now.
+            What it allowed then, and what it still allows now.
           </p>
           <code className="hash">{report.transaction_hash}</code>
           <div className="report-meta">
@@ -162,11 +160,11 @@ export default function ReportPage() {
           Open in explorer ↗
         </a>
         <button className="secondary" onClick={() => void copyLink()}>
-          Copy report link
+          Copy link
         </button>
         {savedReport ? (
           <button className="secondary" onClick={downloadSavedReport}>
-            Download saved JSON
+            Download JSON ↓
           </button>
         ) : (
           <a

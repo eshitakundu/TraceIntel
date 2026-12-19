@@ -38,10 +38,10 @@
   --pad: 5px 12px;
   font-size: 12px;
 }
-body:has(.recruiter-hero) .connection-pill.unavailable {
+body:has(.home-hero) .connection-pill.unavailable {
   color: #8a2e18;
 }
-body:has(.recruiter-hero) .connection-pill.unavailable::before {
+body:has(.home-hero) .connection-pill.unavailable::before {
   background: #c94325;
 }
 
@@ -157,10 +157,10 @@ body:has(.recruiter-hero) .connection-pill.unavailable::before {
 
 /* Recruiter-first case study hero. The product proof is the visual, not a
    decorative illustration. */
-body:has(.recruiter-hero) main {
+body:has(.home-hero) main {
   padding-top: 0;
 }
-.recruiter-hero {
+.home-hero {
   margin: 26px 0 0;
 }
 .hero-meta {
@@ -191,7 +191,7 @@ body:has(.recruiter-hero) main {
 .hero-meta .connection-pill button {
   padding: 4px 8px;
 }
-.recruiter-hero h1 {
+.home-hero h1 {
   max-width: 760px;
   margin: 42px 0 24px;
   font-size: clamp(38px, 4.6vw, 54px);
@@ -477,7 +477,7 @@ body:has(.recruiter-hero) main {
   color: #fff;
   border-color: rgb(150 170 255 / 0.45);
 }
-body:has(.recruiter-hero) .network-option input:checked + .keycap {
+body:has(.home-hero) .network-option input:checked + .keycap {
   color: #fff;
   border-color: #2938d8;
   background: #2938d8;
@@ -642,7 +642,7 @@ body:has(.recruiter-hero) .network-option input:checked + .keycap {
 .sample:hover:not(:disabled) .sample-cta {
   color: var(--ink);
 }
-body:has(.recruiter-hero) .sample {
+body:has(.home-hero) .sample {
   border-radius: 0;
   background: #f3f5f5;
   box-shadow: none;
@@ -1170,10 +1170,10 @@ body:has(.recruiter-hero) .sample {
   .hero h1 {
     font-size: clamp(36px, 10.5vw, 46px);
   }
-  .recruiter-hero {
+  .home-hero {
     margin-top: 24px;
   }
-  .recruiter-hero h1 {
+  .home-hero h1 {
     margin: 38px 0 24px;
     font-size: clamp(36px, 8vw, 46px);
     line-height: 1;

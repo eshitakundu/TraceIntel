@@ -59,14 +59,16 @@ export default function AgentBriefing({ report }: { report: Report }) {
     >
       <div className="briefing-head">
         <div>
-          <span className="eyebrow">AGENT BRIEFING</span>
+          <span className="eyebrow">
+            {byModel ? "AGENT BRIEFING" : "SUMMARY"}
+          </span>
           <h2 id="briefing-title">What this transaction left behind</h2>
         </div>
         <span className={"author-chip " + (byModel ? "model" : "baseline")}>
           {byModel
-            ? "AI agent · " + (interpretation.model ?? "model")
+            ? "Chosen by " + (interpretation.model ?? "a model")
             : interpretation.author === "baseline"
-              ? "Rule-based briefing"
+              ? "Written by rules · no AI"
               : "Evidence only"}
         </span>
       </div>
@@ -123,7 +125,7 @@ export default function AgentBriefing({ report }: { report: Report }) {
             )}
             {result.uncertainties.length > 0 && (
               <div>
-                <h3>What could not be verified</h3>
+                <h3>Not verified</h3>
                 <Claims claims={result.uncertainties} />
               </div>
             )}
@@ -137,12 +139,15 @@ export default function AgentBriefing({ report }: { report: Report }) {
       )}
       <p className="briefing-foot">
         {byModel
-          ? "The model chose these sentences and actions; code wrote every sentence from on-chain evidence and validated every citation."
-          : (interpretation.reason ? interpretation.reason + " " : "") +
-            "Every sentence is written by code from on-chain evidence."}{" "}
+          ? "A model chose which findings to show. Code wrote every sentence from on-chain evidence and checked every citation."
+          : (interpretation.reason &&
+            !interpretation.reason.startsWith("No model configured")
+              ? interpretation.reason + " "
+              : "") +
+            "No AI model was used here. Every sentence is written by code from on-chain evidence."}{" "}
         {interpretation.trace?.length ? (
           <a href="#interpretation">
-            How the agent reached this (
+            How this was checked (
             {traceSummary(
               interpretation.trace,
               interpretation.llm_calls,
