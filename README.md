@@ -4,7 +4,7 @@
 
 [Live app](https://traceintel.eshita.dev) · [Pre-sign check](https://traceintel.eshita.dev/check) · [1:56 walkthrough](https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view) · [Pre-sign design](docs/presign.md) · [Agent design](docs/agents.md) · [Evaluations](evals/README.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
 
-![A TraceIntel report: the agent's briefing and recommended action, then the historical approval beside today's allowance](docs/screenshots/exposure-dashboard.png)
+![The pre-sign check blocking a USDC transfer that pays a different address than the one the user asked for](docs/screenshots/presign-check.png)
 
 ## The problem
 
@@ -44,9 +44,8 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 | --- | ---: | ---: | ---: | ---: |
 | No request (rules alone) | 4 / 26 | 3 / 17 | 1 / 9 | 2 |
 | Rule-based reader | 21 / 26 | 17 / 17 | 4 / 9 | **0** |
-| Model | [run it](scripts/verify_intent_live.py) | | | |
 
-The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader; `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same cases.
+The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 26 cases, with the same measures.
 
 The web app's agent (which picks investigation tools and writes the briefing) taught the lesson behind this design: on 8 labelled scenarios the rule-based baseline scored 8/8 and the best model 7/8, while every run stayed grounded. A model with nothing to add only adds latency. [Details](docs/model-vs-baseline.md).
 
@@ -99,10 +98,12 @@ Each `evidence_ids` entry points into the response's `evidence` list, which hold
 
 Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval it emitted (separating the sender's own from those contracts granted each other mid-transaction), reads today's allowance, balance and spender code at a pinned block, and runs an investigation agent over the live permissions: was the spender upgraded since, does one key control its upgrades, is it a known protocol? Every sentence of the advice links to its evidence, and "How the agent worked" shows every plan, tool call, rejection and repair. Read-only, no wallet connection. [Methodology](docs/methodology.md) · [Exposure](docs/exposure.md).
 
+![A TraceIntel report: the agent's briefing and recommended action, then what the approval allowed when signed beside what it can still spend](docs/screenshots/exposure-dashboard.png)
+
 ## Evidence it works
 
 - **61 offline evaluation cases in CI** (`make evaluate`): 35 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **190 tests:** 151 backend (pytest, on SQLite and PostgreSQL in CI), 21 frontend unit tests, 18 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **191 tests:** 151 backend (pytest, on SQLite and PostgreSQL in CI), 21 frontend unit tests, 19 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 53 allow, 46 warn, 1 block (an unlimited approval to a private-key account), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations

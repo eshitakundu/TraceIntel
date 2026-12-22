@@ -54,4 +54,4 @@ Cloudflare serves traceintel.eshita.dev and proxies API requests to a Render Doc
 
 ## Interface references
 
-[Desktop workspace](screenshots/landing.png), [mobile workspace](screenshots/landing-mobile.png), [report](screenshots/exposure-dashboard.png) and [mobile report](screenshots/exposure-mobile.png) are captured by the browser suite.
+[Desktop workspace](screenshots/landing.png), [mobile workspace](screenshots/landing-mobile.png), [report](screenshots/exposure-dashboard.png), [mobile report](screenshots/exposure-mobile.png) and [pre-sign check](screenshots/presign-check.png) are captured by the browser suite.

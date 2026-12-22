@@ -28,6 +28,12 @@ test("an example runs the check and shows the verdict, reasons and evidence", as
   await expect(page.getByLabel("What did you ask for?")).toHaveValue(
     /send 50 USDC/,
   );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: "../docs/screenshots/presign-check.png",
+    animations: "disabled",
+  });
   await result.getByText(/Evidence \(/).click();
   await expect(
     result.getByText("The unsigned payload as submitted"),
