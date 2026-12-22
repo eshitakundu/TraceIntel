@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import simulated from "./fixtures/presign-simulated.json" with { type: "json" };
 import mismatch from "./fixtures/presign-mismatch.json" with { type: "json" };
 
 test("an example runs the check and shows the verdict, reasons and evidence", async ({
@@ -63,6 +64,34 @@ test("the page fits a phone and the header links to it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Pre-sign check" }).first().click();
   await expect(page).toHaveURL(/\/check$/);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a simulated transaction shows what leaves and enters the wallet", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/presign", (route) =>
+    route.fulfill({ json: simulated }),
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/check");
+  await page
+    .getByRole("button", { name: /Unknown function, shown by simulation/ })
+    .click();
+  const panel = page.getByRole("region", { name: "If you sign it now" });
+  await expect(panel.getByRole("listitem")).toHaveText([
+    /You send.*−0\.01 ETH/,
+    /You receive.*\+0\.01 WETH.*0xc02a…6cc2/,
+  ]);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: "../docs/screenshots/presign-simulation.png",
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

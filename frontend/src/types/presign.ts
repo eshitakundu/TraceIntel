@@ -41,6 +41,28 @@ export interface PresignEvidence {
   data: unknown;
 }
 
+export interface BalanceChange {
+  kind: "native" | "token" | "nft";
+  asset: string | null;
+  /** Chosen by the token's author: always shown with the address. */
+  symbol: string | null;
+  decimals: number | null;
+  direction: "in" | "out";
+  amount_raw: string;
+  token_id: string | null;
+  emptied: boolean;
+  recipients: string[];
+}
+
+export interface Simulation {
+  status: "ok" | "fails" | "unavailable";
+  revert_reason: string | null;
+  insufficient_funds: boolean;
+  changes: BalanceChange[];
+  gas_used: number | null;
+  truncated: boolean;
+}
+
 export interface PresignReport {
   verdict: Verdict;
   headline: string;
@@ -62,6 +84,8 @@ export interface PresignReport {
     author: "model" | "baseline";
     reason: string | null;
   } | null;
+  /** Absent for signatures and messages: there is no transaction to run. */
+  simulation?: Simulation | null;
   duration_ms: number;
   note: string;
 }

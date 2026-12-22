@@ -1,0 +1,201 @@
+{
+  "verdict": "warn",
+  "headline": "WARN: Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+  "chain": "ethereum",
+  "source": "transaction",
+  "function": null,
+  "intents": [],
+  "reasons": [
+    {
+      "rule": "UNRECOGNISED_PAYLOAD",
+      "severity": "warn",
+      "text": "Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+      "permission_id": null,
+      "claim_ids": [
+        "input"
+      ]
+    },
+    {
+      "rule": "SENDS_ASSETS",
+      "severity": "warn",
+      "text": "Sends assets to 0xc02a\u20266cc2, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "permission_id": null,
+      "claim_ids": [
+        "o0"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "input",
+      "text": "The payload was not decoded as a known approval format.",
+      "evidence_ids": [
+        "input"
+      ]
+    },
+    {
+      "id": "o0",
+      "text": "value would send 0.01 ETH to 0xc02a\u20266cc2, which is not the signer.",
+      "evidence_ids": [
+        "input"
+      ]
+    },
+    {
+      "id": "sim",
+      "text": "Simulated on the checked block: you send 0.01 ETH and you receive 0.01 WETH (0xc02a\u20266cc2), before gas.",
+      "evidence_ids": [
+        "simulation"
+      ]
+    },
+    {
+      "id": "v0",
+      "text": "Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+      "evidence_ids": [
+        "input"
+      ]
+    },
+    {
+      "id": "v1",
+      "text": "Sends assets to 0xc02a\u20266cc2, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "evidence_ids": [
+        "input"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "input",
+      "source": "transaction",
+      "description": "The unsigned payload as submitted",
+      "data": {
+        "from": "0x28c6c06298d514db089934071355e5743bf21d60",
+        "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "data": "0xd0e30db0",
+        "value": "10000000000000000"
+      }
+    },
+    {
+      "id": "presign:block",
+      "source": "eth_getBlockByNumber",
+      "description": "Pinned block for every read, revalidated afterwards",
+      "data": {
+        "number": 26688086,
+        "hash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
+        "timestamp": 1797968327
+      }
+    },
+    {
+      "id": "simulation",
+      "source": "eth_simulateV1",
+      "description": "The unsigned transaction executed on the pinned block, with the signer's balances and allowances read before and after it",
+      "data": {
+        "block": {
+          "blockHash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
+          "requireCanonical": true
+        },
+        "from": "0x28c6c06298d514db089934071355e5743bf21d60",
+        "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "value": "10000000000000000",
+        "logs": [
+          {
+            "address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "topics": [
+              "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+              "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60",
+              "0x000000000000000000000000c02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+            ],
+            "data": "0x000000000000000000000000000000000000000000000000002386f26fc10000",
+            "blockNumber": "0x1973a57",
+            "transactionHash": "0x361e45bd2d6468be174a8d805c86b2bc74c32c9d92655bc694d0a40beb0f44ba",
+            "transactionIndex": "0x0",
+            "blockHash": "0x40dfc61cad9e06581920ef3e6f2e8687d9b73b56290f9fc98c92f86d290895dc",
+            "blockTimestamp": "0x6b2ad1d3",
+            "logIndex": "0x0",
+            "removed": false
+          },
+          {
+            "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "topics": [
+              "0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c",
+              "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60"
+            ],
+            "data": "0x000000000000000000000000000000000000000000000000002386f26fc10000",
+            "blockNumber": "0x1973a57",
+            "transactionHash": "0x361e45bd2d6468be174a8d805c86b2bc74c32c9d92655bc694d0a40beb0f44ba",
+            "transactionIndex": "0x0",
+            "blockHash": "0x40dfc61cad9e06581920ef3e6f2e8687d9b73b56290f9fc98c92f86d290895dc",
+            "blockTimestamp": "0x6b2ad1d3",
+            "logIndex": "0x1",
+            "removed": false
+          }
+        ],
+        "measured": [
+          {
+            "read": "balance",
+            "contract": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "spender": null,
+            "before": [
+              0
+            ],
+            "after": [
+              10000000000000000
+            ]
+          }
+        ],
+        "gas_used": "0xafee"
+      }
+    }
+  ],
+  "coverage_gaps": [],
+  "block": {
+    "number": 26688086,
+    "hash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
+    "timestamp": 1797968327
+  },
+  "checks": [
+    {
+      "name": "simulation",
+      "permission_id": "tx",
+      "status": "ok",
+      "duration_ms": 126
+    }
+  ],
+  "explanation": null,
+  "request": null,
+  "simulation": {
+    "status": "ok",
+    "revert_reason": null,
+    "insufficient_funds": false,
+    "changes": [
+      {
+        "kind": "native",
+        "asset": null,
+        "symbol": null,
+        "decimals": 18,
+        "direction": "out",
+        "amount_raw": "10000000000000000",
+        "token_id": null,
+        "emptied": false,
+        "recipients": [
+          "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+        ]
+      },
+      {
+        "kind": "token",
+        "asset": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "symbol": "WETH",
+        "decimals": 18,
+        "direction": "in",
+        "amount_raw": "10000000000000000",
+        "token_id": null,
+        "emptied": false,
+        "recipients": []
+      }
+    ],
+    "nft_approvals": [],
+    "gas_used": 45038,
+    "truncated": false
+  },
+  "duration_ms": 447,
+  "note": "Read-only check. Nothing was signed or sent."
+}

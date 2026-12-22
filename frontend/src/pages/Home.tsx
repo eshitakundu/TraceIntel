@@ -84,7 +84,7 @@ const presign = [
   {
     signal: "Block",
     title: "Don't sign",
-    text: "The spender is a private key or a contract deployed days ago, an NFT is listed for nothing, or the signature is a blind hash.",
+    text: "The spender is a private key or a contract deployed days ago, a simulation empties the wallet, an NFT is listed for nothing, or the signature is a blind hash.",
   },
   {
     signal: "Warn",
@@ -94,7 +94,7 @@ const presign = [
   {
     signal: "Allow",
     title: "Nothing found",
-    text: "A published protocol contract, or exactly what the user asked for. It decodes payloads; it doesn't simulate them.",
+    text: "A published protocol contract, or exactly what the user asked for. A clean simulation alone never earns this.",
   },
 ];
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useOutletContext } from "react-router-dom";
 import { checkBeforeSigning, isTemporaryApiError } from "../api/analysis";
 import { waitForReadiness } from "../api/readiness";
+import SimulationPanel from "../components/SimulationPanel";
 import { presignExamples, type PresignExample } from "../data/presignExamples";
 import type { useHealth } from "../hooks/useHealth";
 import type {
@@ -49,8 +50,8 @@ const severityBadge: Record<Verdict, string> = {
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
-/** Claims v0, v1… restate the reasons; the reasons list already shows them. */
-const restatesReason = (id: string) => /^v\d+$/.test(id);
+/** Claims v0, v1… restate the reasons, and sim the balance changes; both have their own list. */
+const restatesReason = (id: string) => /^v\d+$/.test(id) || id === "sim";
 
 function headlineText(report: PresignReport) {
   return report.headline
@@ -192,8 +193,9 @@ export default function PresignCheck() {
           <h1>Check before you sign.</h1>
           <p className="report-subtitle">
             Paste what a wallet or an AI agent is about to sign. TraceIntel
-            decodes it, reads the chain at one block, and answers allow, warn or
-            block. Nothing is signed or sent.
+            decodes it, simulates it on the current chain, checks every address
+            involved, and answers allow, warn or block. Nothing is signed or
+            sent.
           </p>
         </div>
       </section>
@@ -415,6 +417,13 @@ export default function PresignCheck() {
                       : (report.duration_ms / 1000).toFixed(1) + " s")}
                 </p>
               </div>
+
+              {report.simulation && (
+                <SimulationPanel
+                  simulation={report.simulation}
+                  chain={report.chain}
+                />
+              )}
 
               <div className="presign-block">
                 <h3>Reasons</h3>
