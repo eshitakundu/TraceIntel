@@ -238,6 +238,14 @@ sentences) and says whether the model or the rule-based fallback wrote it.
   server also runs natively on Windows (where both fall back to rules). NOOA needs Linux
   or macOS.
 
+## Web endpoint
+
+`POST /api/v1/presign` takes `{chain, kind, tx | owner + typed_data | message,
+user_request?}` with `kind` one of `transaction`, `typed_data`, `message`, and returns
+the same report as the MCP tools. It runs the same code with model keys removed, so a
+public page can't spend model budget. The `/check` page in the web app is a form over it,
+with five examples (two allow, three block) that run against mainnet.
+
 ## Tests and evals (no network)
 
 - Unit tests: every decoder kind and outflow source, malformed calldata, Seaport struct
@@ -295,4 +303,6 @@ already mined, so each is checked against the chain head after it.
   orders) is a warn.
 - **Token amounts in transfers are raw units.** Decimals aren't read for outflows, so
   request matching compares amounts for ETH only.
-- **No hosted endpoint.** MCP over stdio only.
+- **The hosted endpoint is rules only.** `POST /api/v1/presign` (used by the `/check`
+  page) never calls a model, has a 25 s budget and a per-IP hourly limit, and takes
+  bodies up to 64 KB. Request reading there is always the rule-based reader.

@@ -1,4 +1,5 @@
 import type { Chain, Job, Report } from "../types/report";
+import type { PresignReport, PresignRequest } from "../types/presign";
 
 export class ApiError extends Error {
   constructor(
@@ -69,3 +70,13 @@ export const getJob = (id: string, signal?: AbortSignal) =>
   request<Job>("/analyses/" + encodeURIComponent(id), { signal });
 export const getReport = (id: string, signal?: AbortSignal) =>
   request<Report>("/reports/" + encodeURIComponent(id), { signal });
+export const checkBeforeSigning = (
+  body: PresignRequest,
+  signal?: AbortSignal,
+) =>
+  request<PresignReport>("/presign", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });

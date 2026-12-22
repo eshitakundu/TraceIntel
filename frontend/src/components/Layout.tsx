@@ -32,6 +32,9 @@ export default function Layout() {
           TRACEINTEL
         </Link>
         <nav aria-label="Main navigation">
+          <NavLink to="/check" aria-label="Pre-sign check">
+            Pre-sign<span className="nav-extra"> check</span>
+          </NavLink>
           <NavLink to="/methodology">Methodology</NavLink>
           <NavLink to="/architecture">Architecture</NavLink>
           <a href="/docs">API docs</a>

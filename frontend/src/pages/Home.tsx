@@ -276,14 +276,19 @@ export default function Home() {
               Verdicts on 100 recent Ethereum mainnet approvals and batches
             </figcaption>
           </figure>
-          <a
-            className="hero-text-link"
-            href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            How the pre-sign check works
-          </a>
+          <div className="presign-links">
+            <Link className="button" to="/check">
+              Try the pre-sign check
+            </Link>
+            <a
+              className="hero-text-link"
+              href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              How it works
+            </a>
+          </div>
         </div>
         <ul className="risk-ledger">
           {presign.map((item, index) => (

@@ -1,8 +1,8 @@
 # TraceIntel
 
-**A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. A companion web app does the same in reverse: paste an old transaction and see what its approvals still allow today.
+**A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. You can also [try it in the browser](https://traceintel.eshita.dev/check) with five ready-made examples. The same web app works in reverse: paste an old transaction and see what its approvals still allow today.
 
-[Live app](https://traceintel.eshita.dev) · [1:56 walkthrough](https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view) · [Pre-sign design](docs/presign.md) · [Agent design](docs/agents.md) · [Evaluations](evals/README.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
+[Live app](https://traceintel.eshita.dev) · [Pre-sign check](https://traceintel.eshita.dev/check) · [1:56 walkthrough](https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view) · [Pre-sign design](docs/presign.md) · [Agent design](docs/agents.md) · [Evaluations](evals/README.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
 
 ![A TraceIntel report: the agent's briefing and recommended action, then the historical approval beside today's allowance](docs/screenshots/exposure-dashboard.png)
 
@@ -64,7 +64,7 @@ claude mcp add traceintel -- uv --directory /path/to/TraceIntel run python scrip
 | `check_signature_before_signing` | `chain`, `owner`, `typed_data` (EIP-712), optional `user_request`, `explain` |
 | `check_message_before_signing` | `message` (personal_sign / eth_sign), optional `chain`, `user_request` |
 
-All three are read-only: nothing is signed or sent. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.5 s (median) and 2 s at the 90th percentile, longer when the provider rate-limits and the client waits it out. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
+All three are read-only: nothing is signed or sent. The web page at `/check` calls the same check through `POST /api/v1/presign`, on rules only. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.5 s (median) and 2 s at the 90th percentile, longer when the provider rate-limits and the client waits it out. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
 
 <details>
 <summary>Example: an unlimited USDC approval to a private-key account</summary>
@@ -102,7 +102,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 ## Evidence it works
 
 - **61 offline evaluation cases in CI** (`make evaluate`): 35 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **181 tests:** 146 backend (pytest, on SQLite and PostgreSQL in CI), 20 frontend unit tests, 15 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **190 tests:** 151 backend (pytest, on SQLite and PostgreSQL in CI), 21 frontend unit tests, 18 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 53 allow, 46 warn, 1 block (an unlimited approval to a private-key account), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations

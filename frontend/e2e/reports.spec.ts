@@ -13,9 +13,7 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
     animations: "disabled",
     fullPage: true,
   });
-  await page
-    .getByRole("button", { name: /Still-live approval/ })
-    .click();
+  await page.getByRole("button", { name: /Still-live approval/ }).click();
   await expect(page).toHaveURL(/\/reports\//, { timeout: 110_000 });
   await expect(
     page.getByRole("heading", { name: "Transaction report." }),
