@@ -447,7 +447,11 @@ async def check(
         CitedClaim(
             id="input",
             text=(
-                f"The payload calls {decoded.function}."
+                (
+                    f"The message was read as: {decoded.function}."
+                    if decoded.source == "message"
+                    else f"The payload calls {decoded.function}."
+                )
                 if decoded.function
                 else "The payload was not decoded as a known approval format."
             ),

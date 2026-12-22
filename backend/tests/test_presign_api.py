@@ -1,0 +1,60 @@
+"""The pre-sign check over HTTP, against the scripted chain the evaluation uses."""
+
+from typing import Any
+
+import httpx
+from app.config import Settings
+from app.evaluation.presign import KEY, OWNER, ChainState, approve, scripted_chain, transfer
+from app.main import create_app
+from fastapi.testclient import TestClient
+
+FRIEND = "0x" + "c0" * 20
+
+
+def post(body: dict[str, Any], world: ChainState | None = None) -> httpx.Response:
+    app = create_app(Settings(openrouter_api_key="", openrouter_model=""))
+    with TestClient(app) as client:
+        app.state.analysis.client = httpx.AsyncClient(
+            transport=scripted_chain(world or ChainState())
+        )
+        return client.post("/api/v1/presign", json=body)
+
+
+def tx_body(tx: Any) -> dict[str, Any]:
+    return tx.model_dump(by_alias=True)
+
+
+def test_unlimited_approval_to_a_private_key_is_blocked() -> None:
+    response = post({"kind": "transaction", "tx": tx_body(approve(KEY, 2**256 - 1))})
+    assert response.status_code == 200
+    report = response.json()
+    assert report["verdict"] == "block"
+    assert "SPENDER_IS_KEY" in {r["rule"] for r in report["reasons"]}
+    assert report["note"] == "Read-only check. Nothing was signed or sent."
+
+
+def test_payment_to_another_address_than_requested_is_blocked() -> None:
+    body = {
+        "kind": "transaction",
+        "tx": tx_body(transfer(KEY, 10)),
+        "user_request": f"send 10 units to {FRIEND}",
+    }
+    report = post(body).json()
+    assert report["verdict"] == "block"
+    assert "REQUEST_OTHER_RECIPIENT" in {r["rule"] for r in report["reasons"]}
+    # The public endpoint never calls a model to read the request.
+    assert report["request"]["author"] == "baseline"
+
+
+def test_blind_hash_message_is_blocked_and_text_is_allowed() -> None:
+    blind = post({"kind": "message", "message": "0x" + "ab" * 32}).json()
+    assert blind["verdict"] == "block"
+    text = post({"kind": "message", "message": "Sign in to example.org"}).json()
+    assert text["verdict"] == "allow"
+
+
+def test_missing_payload_and_oversized_body_are_rejected() -> None:
+    assert post({"kind": "transaction"}).status_code == 422
+    assert post({"kind": "typed_data", "typed_data": {}}).status_code == 422
+    huge = {"kind": "message", "message": "a" * 70_000, "owner": OWNER}
+    assert post(huge).status_code == 413

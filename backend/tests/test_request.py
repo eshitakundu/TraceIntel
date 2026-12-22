@@ -30,6 +30,12 @@ def test_baseline_names_no_recipient_when_it_cannot_tell() -> None:
     assert (reading.action, reading.min_price) == ("list", "1")
 
 
+def test_baseline_does_not_read_a_preposition_as_the_asset() -> None:
+    reading = baseline_reading(f"send 10 to {COLD}")
+    assert (reading.amount, reading.asset, reading.recipients) == ("10", None, [COLD])
+    assert baseline_reading(f"send 10 USDC to {COLD}").asset == "USDC"
+
+
 async def test_a_grounded_model_reading_is_used() -> None:
     reading = Expectation(action="send", recipients=[COLD], avoid=[THIEF], amount="0.2")
     row, report = await run_intent_case(HACKED, llm=scripted(reading))

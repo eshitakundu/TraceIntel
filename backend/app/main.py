@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.protection import RequestProtection
-from app.api.routes import analysis, health
+from app.api.routes import analysis, health, presign
 from app.config import Settings
 from app.services.analysis_service import AnalysisService
 from app.storage.database import database_engine
@@ -100,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.include_router(health.router, prefix="/api/v1")
     application.include_router(analysis.router, prefix="/api/v1")
+    application.include_router(presign.router, prefix="/api/v1")
     return application
 
 

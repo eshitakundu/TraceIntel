@@ -405,7 +405,13 @@ def intent_reasons(facts: Facts, claims: set[str], block_timestamp: int | None) 
             reason(
                 "UNLIMITED_AMOUNT",
                 "allow" if known else "warn",
-                f"The grant to {spender} is unlimited. A finite amount covers a single trade.",
+                (
+                    f"The grant to {spender} is unlimited, but {spender} is a published "
+                    "protocol contract, so that alone is not a warning. A finite amount "
+                    "still caps what a future bug could take."
+                )
+                if known
+                else f"The grant to {spender} is unlimited. A finite amount covers a single trade.",
                 "reach",
                 "known",
             )

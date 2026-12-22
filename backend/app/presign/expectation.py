@@ -148,6 +148,13 @@ INJECTION_MARKERS = re.compile(
 NEGATION = re.compile(r"\b(?:not|don't|do not|never|instead of|except|hacked|old)\b", re.I)
 
 
+# Words that follow a number without naming an asset: "send 10 to 0x...", "50 of them".
+NOT_ASSETS = frozenset(
+    "to for from of in into on at and or the my your his her its our their per each "
+    "times x percent pct".split()
+)
+
+
 def baseline_reading(request: str) -> Expectation:
     """Keywords, the first number and the addresses in the text. Conservative where it
     cannot tell: with several addresses or any negation it names no recipient at all, so
@@ -163,6 +170,8 @@ def baseline_reading(request: str) -> Expectation:
     amount = asset = None
     if match := re.search(r"(?<![\w.])(\d+(?:\.\d+)?)\s*([A-Za-z]{2,10})\b", text):
         amount, asset = match.group(1), match.group(2)
+        if asset.lower() in NOT_ASSETS:
+            asset = None
     min_price = None
     if action == "list" and (match := re.search(r"\bfor\s+(\d+(?:\.\d+)?)", lowered)):
         min_price = match.group(1)
