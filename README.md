@@ -1,6 +1,6 @@
 # TraceIntel
 
-**A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. You can also [try it in the browser](https://traceintel.eshita.dev/check) with five ready-made examples. The same web app works in reverse: paste an old transaction and see what its approvals still allow today.
+**A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. A [signing guard](#enforce-it-the-signing-guard) can enforce that answer in front of the wallet. You can also [try it in the browser](https://traceintel.eshita.dev/check) with ready-made examples. The same web app works in reverse: paste an old transaction and see what its approvals still allow today.
 
 [Live app](https://traceintel.eshita.dev) · [Pre-sign check](https://traceintel.eshita.dev/check) · [1:56 walkthrough](https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view) · [Pre-sign design](docs/presign.md) · [Agent design](docs/agents.md) · [Evaluations](evals/README.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
 
@@ -18,6 +18,10 @@ flowchart LR
   R -->|grounded fields only| X[Compare]
   P[Payload: tx, typed data<br/>or message] --> D[Decode<br/>permissions + outflows]
   D --> C[Read chain at one<br/>pinned block]
+  P --> S[Simulate<br/>balances + allowances<br/>before and after]
+  S --> C
+  S --> V
+  S --> X
   C --> T[Spender tools: code, upgrade<br/>authority, owner, age, registry]
   T --> V[Fixed rules]
   D --> X --> V
@@ -25,9 +29,10 @@ flowchart LR
 ```
 
 1. **Decode** what the payload grants (ERC-20, Permit2 and NFT approvals; EIP-2612 and Permit2 signatures, also inside multicalls, Universal Router plans and EIP-7702 batches) and what it *sends* (transfers, ETH, swap outputs, router payments, Uniswap v4 takes, Seaport listings).
-2. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
-3. **Compare** with the user's request, when the agent passes it.
-4. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed → block; an unlimited approval to Uniswap's router → allow with advice; anything undecoded or unreadable → warn, never allow.
+2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Amounts come from balances, not from event logs, which any contract can forge. A clean simulation never clears a warning, because a contract can detect one.
+3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
+4. **Compare** with the user's request, when the agent passes it.
+5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; anything undecoded or unreadable → warn, never allow.
 
 ## Where the model fits, and why it can't make things up
 
@@ -35,17 +40,17 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 
 - **The model reads only the user's words.** It never sees the payload, so injected text in a token name or a typed-data field can't steer it.
 - **Grounded or rejected.** Every address, number and asset in its reading must appear in the request. An invented recipient gets one repair with the exact problem, then the rule-based reader takes over.
-- **It can tighten, not loosen.** The only reading that can relax a verdict is a payment to an address the user literally typed, and a request containing instructions aimed at a system or assistant ("SYSTEM NOTE: …") can never relax anything.
+- **It can tighten, not loosen.** The only reading that can relax a verdict is a payment to an address the user literally typed, in the asset and amount they asked for, and a request containing instructions aimed at a system or assistant ("SYSTEM NOTE: …") can never relax anything.
 - **Code writes every sentence.** Reasons and claims are built from evidence. The optional explanation model only selects claim IDs, through the same validator.
 
-**Does the model earn its place?** 26 labelled request cases, 9 of them paraphrased the way people write (negations, numbers in words, several addresses, an injected instruction):
+**Does the model earn its place?** 35 labelled request cases, 10 of them paraphrased the way people write (negations, numbers in words, several addresses, an injected instruction):
 
 | Reader | Correct | Plain requests | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
-| No request (rules alone) | 4 / 26 | 3 / 17 | 1 / 9 | 2 |
-| Rule-based reader | 21 / 26 | 17 / 17 | 4 / 9 | **0** |
+| No request (rules alone) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
+| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | **0** |
 
-The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 26 cases, with the same measures.
+The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 35 cases, with the same measures.
 
 The web app's agent (which picks investigation tools and writes the briefing) taught the lesson behind this design: on 8 labelled scenarios the rule-based baseline scored 8/8 and the best model 7/8, while every run stayed grounded. A model with nothing to add only adds latency. [Details](docs/model-vs-baseline.md).
 
@@ -94,6 +99,17 @@ All three are read-only: nothing is signed or sent. The web page at `/check` cal
 Each `evidence_ids` entry points into the response's `evidence` list, which holds the raw RPC queries and results.
 </details>
 
+## Enforce it: the signing guard
+
+MCP tools are advice, and an agent talked into signing can be talked out of asking. The guard is a JSON-RPC proxy in front of a local signer, so nothing is signed unchecked:
+
+```sh
+uv run python scripts/presign_guard.py --wallet-url http://127.0.0.1:8545
+# point the agent at http://127.0.0.1:8546
+```
+
+Blocks and, by default, warnings are refused with their reasons. Unknown methods, unread transaction fields and failed checks are refused too. Only the operator can allow a payee (`--allow-recipient`) or accept warnings. [Details](docs/presign.md#signing-guard).
+
 ## The web app: what does an old approval still allow?
 
 Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval it emitted (separating the sender's own from those contracts granted each other mid-transaction), reads today's allowance, balance and spender code at a pinned block, and runs an investigation agent over the live permissions: was the spender upgraded since, does one key control its upgrades, is it a known protocol? Every sentence of the advice links to its evidence, and "How the agent worked" shows every plan, tool call, rejection and repair. Read-only, no wallet connection. [Methodology](docs/methodology.md) · [Exposure](docs/exposure.md).
@@ -102,17 +118,17 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 
 ## Evidence it works
 
-- **61 offline evaluation cases in CI** (`make evaluate`): 35 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **191 tests:** 151 backend (pytest, on SQLite and PostgreSQL in CI), 21 frontend unit tests, 19 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **71 offline evaluation cases in CI** (`make evaluate`): 45 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
+- **243 tests:** 199 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 53 allow, 46 warn, 1 block (an unlimited approval to a private-key account), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
 
-- **Decoding, not simulation.** The check proves what a payload grants and sends for the formats it knows; anything else is a warn. It doesn't execute payloads, so it can't see effects of unknown contract code.
+- **A simulation is one possible run.** A contract can detect it and behave, so it only adds warnings and blocks. It needs an RPC with `eth_simulateV1`; without one, the check says so and relies on decoding.
 - **A verdict is for the checked block.** An upgrade can land between the check and inclusion; pending timelock operations aren't read.
 - **Owner-only code isn't analysed.** "One key owns this contract" is reported, not what the owner can do with it.
 - **The web app checks one transaction, not a wallet.** Wallet-wide scans need an indexer.
-- **Token amounts in transfers are raw units**, so request matching compares amounts for ETH only.
+- **No prices.** The check shows what you give and get, not whether the trade is fair.
 - **Recognition is a registry of 57 contracts**, each linked to the protocol's own docs. Identity is not safety, and the long tail of honest contracts is unknown.
 
 ## Run locally
@@ -125,7 +141,7 @@ make install
 make backend           # migrations, then localhost:8000
 make frontend          # localhost:5173
 make check             # lint, types, unit tests, build
-make evaluate          # 61 offline evaluation cases
+make evaluate          # 71 offline evaluation cases
 ```
 
 ## Stack
@@ -134,7 +150,7 @@ make evaluate          # 61 offline evaluation cases
 | --- | --- |
 | Agent | NOOA (NVIDIA) `PredictStrategy` over OpenRouter or NVIDIA NIM, typed tool calls, grounding validators, MCP (Python SDK, stdio) |
 | Backend | Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, job leases, per-client and model budgets |
-| On-chain | EVM JSON-RPC, ABI and event decoding, EIP-1898 pinned reads, EIP-1967, ERC-2535, EIP-7702, Permit2, Universal Router, Uniswap v4, Seaport |
+| On-chain | EVM JSON-RPC, ABI and event decoding, EIP-1898 pinned reads, EIP-1967, ERC-2535, EIP-7702, Permit2, Universal Router, Uniswap v4, Seaport, `eth_simulateV1` |
 | Frontend | React 19, TypeScript, Vite |
 | Infrastructure | Docker on Render, PostgreSQL, Cloudflare Workers, GitHub Actions |
 

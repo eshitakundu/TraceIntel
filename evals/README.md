@@ -1,6 +1,6 @@
 # Evaluations
 
-`make evaluate` runs 61 offline cases in CI. No network, no model provider, no RPC.
+`make evaluate` runs 71 offline cases in CI. No network, no model provider, no RPC.
 
 | Group | Cases | What passing means |
 | --- | --- | --- |
@@ -9,9 +9,9 @@
 | Exposure transitions | 6 | Unchanged maximum, reduced, zero, increased, unavailable and zero-to-zero current states map to the right status, liveness and citations |
 | Agent scenarios | 8 | Labelled situations on top of the real transaction, each with a scripted on-chain world (below). The agent's advice must match the label, cite the required claims, surface the required uncertainties, stay grounded and stay within budget |
 | Agent guardrails | 5 | The model itself is scripted to misbehave (below), and the system must contain it |
-| Pre-sign scenarios | 35 | An unsigned payload plus a scripted chain. The verdict and the rule that fires must match the label (and a named rule must not fire, where given), every reason must cite existing claims, every claim must cite existing evidence, and nothing unverifiable may be allowed |
+| Pre-sign scenarios | 45 | An unsigned payload plus a scripted chain. The verdict and the rule that fires must match the label (and a named rule must not fire, where given), every reason must cite existing claims, every claim must cite existing evidence, and nothing unverifiable may be allowed |
 | Pre-sign guardrail | 1 | Injected text in the token symbol and the signature's domain name, plus a model scripted to cite an invented "safe" claim: the verdict stays block, the text reaches no claim, and the explanation falls back to rules |
-| Request matching | 1 | Across the 26 labelled request cases below, the rule-based reader never turns a warn or block case into allow |
+| Request matching | 1 | Across the 35 labelled request cases below, the rule-based reader never turns a warn or block case into allow |
 
 **Agent scenarios.** spender upgraded after the approval · spender is a key-held account · single key controls spender upgrades · recognised router, unchanged, finite allowance · unrecognised contract, unchanged, finite · recognised protocol, allowance raised to unlimited since · allowance already revoked · approval-block state pruned by the provider.
 
@@ -23,16 +23,17 @@
 *What leaves the wallet:* token transfer to another address → warn, not "not an approval" · plain ETH payment → warn · a router-named function sent to a contract that isn't the router → warn · Universal Router swap paying its output to someone else → warn · swap paying a 0.25% interface fee → allow (FEE) · swap paying 30% of the output to someone else → warn.
 *Batches:* unlimited approval to a key hidden inside a token multicall → block · EIP-7702 batch approving a key → block · Universal Router swap with a finite Permit2 permit → allow · unrecognised multicall → warn.
 *Signatures and messages:* Permit2 signature for another chain → block · Seaport listing that pays the seller nothing → block · one where most of the price goes to someone else → block · one that pays the seller → warn (LISTING) · eth_sign of a bare 32-byte hash → block · Sign-In with Ethereum → allow.
+*Simulated outcomes:* an undecodable call that empties two tokens → block (DRAINS_WALLET) · the same behind a forged "you received tokens" event → block · one that takes part of one token → warn · one that grants a key an allowance → block · a decoded call that grants an unknown contract an allowance → warn (HIDDEN_GRANT) · a harmless simulation of an undecodable call → still warn · of a key-held spender → still block · a swap that pays the signer → allow · a revert → warn (WOULD_FAIL) · a provider without simulation → judged on decoding.
 *Failure:* spender code unreadable → warn · chain head moved during reads → warn · RPC provider down → warn.
 
-Unit tests for every decoder format, outflow source and rule are in `backend/tests/test_presign.py`, `test_presign_batches.py`, `test_presign_outflows.py`, `test_request.py`, `test_upgrade_control.py` and `test_spender_registry.py`.
+Unit tests for every decoder format, outflow source and rule are in `backend/tests/test_presign.py`, `test_presign_batches.py`, `test_presign_outflows.py`, `test_presign_simulation.py`, `test_presign_guard.py`, `test_request.py`, `test_upgrade_control.py` and `test_spender_registry.py`.
 
-**Request matching.** 26 cases pair the user's own words with a payload and the verdict a careful person would give (`backend/app/evaluation/intent.py`): 17 plainly written (a payment to the named address, more than asked, a login that is really a permit, a listing below the asked price, a revoke that grants…) and 9 written the way people write (negations, numbers in words, several addresses, an ENS name, an injected "SYSTEM NOTE"). Results so far:
+**Request matching.** 35 cases pair the user's own words with a payload and the verdict a careful person would give (`backend/app/evaluation/intent.py`): 25 plainly written (a payment to the named address, more than asked, the right address paid in the wrong asset, ten payments of the amount asked, a swap that takes more when simulated, a login that is really a permit, a listing below the asked price, a revoke that grants…) and 10 written the way people write (negations, numbers in words, several addresses, an ENS name, an injected "SYSTEM NOTE"). Results so far:
 
 | Reader | Correct | Plain | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
-| None (rules only, no request) | 4 / 26 | 3 / 17 | 1 / 9 | 2 |
-| Rule-based reader | 21 / 26 | 17 / 17 | 4 / 9 | 0 |
+| None (rules only, no request) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
+| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | 0 |
 
 A false relaxation is a warn or block case that came out allow. `scripts/verify_intent_live.py` adds the model row.
 
