@@ -18,6 +18,7 @@ from app.presign.reads import State
 
 if TYPE_CHECKING:
     from app.presign.expectation import RequestCheck
+    from app.presign.simulation import Simulation
 
 Severity = Literal["allow", "warn", "block"]
 RANK: dict[Severity, int] = {"allow": 0, "warn": 1, "block": 2}
@@ -189,8 +190,7 @@ def payload_reasons(
             Reason(
                 rule="NOT_AN_APPROVAL",
                 severity="allow",
-                text=f"{decoded.note} Only token permissions are checked; this is not a "
-                "simulation of everything the payload does.",
+                text=decoded.note,
                 claim_ids=("input",),
             )
         )
@@ -226,6 +226,101 @@ def payload_reasons(
                 severity="warn",
                 text="Could not verify: the payload grants or sends more than is checked.",
                 claim_ids=("input",),
+            )
+        )
+    return reasons
+
+
+def explained(decoded: Decoded) -> bool:
+    """Whether decoding already accounts for assets leaving: every part of the payload was
+    decoded, and it reported a transfer to someone else."""
+    return (
+        decoded.status != "unrecognised"
+        and not decoded.partial
+        and any(f.kind not in ("fee", "listing") for f in decoded.outflows)
+    )
+
+
+def simulation_reasons(
+    decoded: Decoded, simulation: "Simulation | None", hidden: tuple[str, ...] = ()
+) -> list[Reason]:
+    """Reasons from executing the transaction. They only ever tighten the verdict: a
+    contract can detect a simulation, so a clean one is never a reason to allow."""
+    if simulation is None or simulation.status == "unavailable":
+        return []
+    cited = ("sim",)
+    if simulation.status == "fails":
+        return [
+            Reason(
+                rule="WOULD_FAIL",
+                severity="warn",
+                text="Simulated now, this transaction fails: "
+                + (
+                    "the signer does not hold the amount it sends."
+                    if simulation.insufficient_funds
+                    else "it reverts. Signing it would cost gas and do nothing, and what it "
+                    "does when it succeeds could not be measured."
+                ),
+                claim_ids=cited,
+            )
+        ]
+    reasons: list[Reason] = []
+    for pid in hidden:
+        reasons.append(
+            Reason(
+                rule="HIDDEN_GRANT",
+                severity="warn",
+                text="When simulated, this transaction creates a token permission that its "
+                "calldata does not show.",
+                permission_id=pid,
+                claim_ids=(pid, "sim"),
+            )
+        )
+    declared = {(i.token, i.spender) for i in decoded.intents}
+    for grant in simulation.nft_approvals:
+        if (grant.token, grant.spender) not in declared:
+            reasons.append(
+                Reason(
+                    rule="HIDDEN_GRANT",
+                    severity="warn",
+                    text=f"When simulated, this transaction lets {short(grant.spender)} take one "
+                    f"of your NFTs from collection {short(grant.token)}.",
+                    claim_ids=cited,
+                )
+            )
+    losses = simulation.losses
+    if losses and not simulation.gains and not explained(decoded):
+        emptied = [c for c in losses if c.emptied or c.kind == "nft"]
+        if len(emptied) > 1:
+            reasons.append(
+                Reason(
+                    rule="DRAINS_WALLET",
+                    severity="block",
+                    text=f"When simulated, this transaction takes everything you hold of "
+                    f"{len(emptied)} assets and gives nothing back. That is what a wallet "
+                    "drainer does.",
+                    claim_ids=cited,
+                )
+            )
+        else:
+            reasons.append(
+                Reason(
+                    rule="NOTHING_IN_RETURN",
+                    severity="warn",
+                    text="When simulated, assets leave your wallet and nothing comes back in "
+                    "the same transaction. Deposits and bridges do this, and so does theft: "
+                    "confirm it is what you expect.",
+                    claim_ids=cited,
+                )
+            )
+    if simulation.truncated:
+        reasons.append(
+            Reason(
+                rule="COULD_NOT_VERIFY",
+                severity="warn",
+                text="Could not verify every balance: the simulated transaction touches more "
+                "assets or permissions than are measured, or one that does not report them.",
+                claim_ids=cited,
             )
         )
     return reasons
@@ -439,8 +534,11 @@ def evaluate(
     claims: set[str],
     block_timestamp: int | None,
     request: "RequestCheck | None" = None,
+    simulation: "Simulation | None" = None,
+    hidden: tuple[str, ...] = (),
 ) -> tuple[Severity, list[Reason]]:
     reasons = payload_reasons(decoded, chain_id, request)
+    reasons += simulation_reasons(decoded, simulation, hidden)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)
     # Most severe first; then keep the order the rules were written in.

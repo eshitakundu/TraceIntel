@@ -173,3 +173,53 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
         ),
     )
     return state, evidence
+
+
+@dataclass(frozen=True)
+class TokenInfo:
+    """A token's own name for itself and its unit. Either is None when it did not answer."""
+
+    symbol: str | None = None
+    decimals: int | None = None
+
+
+async def read_tokens(
+    rpc: RpcClient, tokens: list[str], tag: Any
+) -> tuple[dict[str, TokenInfo], Evidence]:
+    """Symbol and decimals of each token a payload sends, to compare with a request."""
+    raw: dict[str, dict[str, Any]] = {token: {} for token in tokens}
+
+    async def read(token: str, name: str, data: str) -> None:
+        try:
+            raw[token][name] = await rpc.call("eth_call", [{"to": token, "data": data}, tag])
+        except RpcError:
+            raw[token][name] = None
+
+    await asyncio.gather(
+        *(
+            read(token, name, data)
+            for token in tokens
+            for name, data in (("symbol", SYMBOL), ("decimals", DECIMALS))
+        )
+    )
+
+    def info(answers: dict[str, Any]) -> TokenInfo:
+        symbol = decimals = None
+        try:
+            symbol = decode_label(answers["symbol"])
+        except (ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
+            pass
+        try:
+            value = int(decode_uint(answers["decimals"]))
+            decimals = value if value <= 255 else None
+        except (ValueError, TypeError, AttributeError, DecodingError):
+            pass
+        return TokenInfo(symbol, decimals)
+
+    evidence = Evidence(
+        id="presign:tokens",
+        source="eth_call symbol, decimals",
+        description="Names and units of the tokens the payload sends",
+        data_json=json.dumps({"block": tag, "results": raw}),
+    )
+    return {token: info(answers) for token, answers in raw.items()}, evidence

@@ -5,8 +5,9 @@
 Scans back from the chain head for transactions that call an approval function (approve,
 increaseAllowance, setApprovalForAll, Permit2 approve) or a batch that can carry one
 (multicall, Universal Router execute, EIP-7702 execute), then runs the same check the MCP
-server runs on each. These transactions were already mined, so each is checked against the
-chain head after it, not the block before it. Writes evals/results/presign-live-<date>.json.
+server runs on each. Each is checked and simulated against the block before the one that mined
+it, the state its signer saw. Transactions earlier in the same block are not replayed, so a few
+that depended on one fail when simulated. Writes evals/results/presign-live-<date>.json.
 Read-only: it only reads public chain data.
 """
 
@@ -86,7 +87,9 @@ async def collect(
                     "block": number,
                     "group": group,
                     "function": APPROVALS.get(head4) or BATCHES[head4],
-                    "tx": TxInput.model_validate({"from": tx["from"], "to": to, "data": data}),
+                    "tx": TxInput.model_validate(
+                        {"from": tx["from"], "to": to, "data": data, "value": tx["value"]}
+                    ),
                 }
             )
         number -= 1
@@ -94,19 +97,24 @@ async def collect(
 
 
 async def run_one(
-    chain: Any, rpc: RpcClient, item: dict[str, Any], gate: asyncio.Semaphore
+    chain: Any, rpc: RpcClient, item: dict[str, Any], gate: asyncio.Semaphore, pause: float = 0
 ) -> dict[str, Any]:
     tx: TxInput = item["tx"]
     decoded = decode_transaction_intent(tx)
     async with gate:
+        await asyncio.sleep(pause)
         try:
-            report = await check(chain, rpc, decoded, tx.model_dump(by_alias=True))
+            report = await check(
+                chain, rpc, decoded, tx.model_dump(by_alias=True), at=item["block"] - 1
+            )
         except Exception as exc:  # a crash here is a finding, not a skip
             return {**_row(item), "verdict": "error", "error": type(exc).__name__}
     # The provider failing to answer is not a property of the transaction. The check reports
     # it as a warn, as it should live; the scoreboard notes it so it can be retried.
     unreadable = any(
-        g.startswith("Chain state could not be read") or g.endswith("could not complete.")
+        g.startswith("Chain state could not be read")
+        or g.endswith("could not complete.")
+        or g.startswith("The transaction could not be simulated")
         for g in report.coverage_gaps
     )
     return {
@@ -119,6 +127,14 @@ async def run_one(
         "verdict": report.verdict,
         "rules": [r.rule for r in report.reasons],
         "reasons": [r.text for r in report.reasons if r.severity != "allow"][:3],
+        "simulated": report.simulation.status if report.simulation else None,
+        "revert_reason": report.simulation.revert_reason if report.simulation else None,
+        "changes": [
+            f"{c.direction} {c.kind} {c.asset or ''}".strip() for c in report.simulation.changes
+        ]
+        if report.simulation
+        else [],
+        "duration_ms": report.duration_ms,
         "gaps": len(report.coverage_gaps),
         "unreadable": unreadable,
     }
@@ -135,7 +151,15 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     for r in rows:
         by_group.setdefault(r["group"], Counter())[r["verdict"]] += 1
     rule_hits = Counter(rule for r in rows for rule in set(r.get("rules", [])))
+    times = sorted(r["duration_ms"] for r in rows if "duration_ms" in r)
     return {
+        "simulated": dict(Counter(r.get("simulated") for r in rows)),
+        "duration_ms": {
+            "median": times[len(times) // 2],
+            "p90": times[len(times) * 9 // 10],
+        }
+        if times
+        else {},
         "verdicts": dict(Counter(r["verdict"] for r in rows)),
         "by_group": {g: dict(c) for g, c in by_group.items()},
         "rules": dict(rule_hits.most_common()),
@@ -164,6 +188,9 @@ async def main() -> None:
         default=3,
         help="Rounds of re-checking rows the RPC provider could not serve.",
     )
+    parser.add_argument(
+        "--pause", type=float, default=1.5, help="Seconds between checks, to stay under limits."
+    )
     parser.add_argument("--cooldown", type=float, default=30.0)
     parser.add_argument("--to-block", type=int, help="Scan back from this block (repeatable runs).")
     parser.add_argument("--out", help="Output file name inside evals/results/.")
@@ -174,7 +201,9 @@ async def main() -> None:
         rpc = RpcClient(client, chain.rpc_url.get_secret_value())
         items, first, last = await collect(rpc, args.approvals, args.batches, args.to_block)
         gate = asyncio.Semaphore(args.concurrency)
-        rows = await asyncio.gather(*(run_one(chain, rpc, item, gate) for item in items))
+        rows = await asyncio.gather(
+            *(run_one(chain, rpc, item, gate, args.pause) for item in items)
+        )
         # A public RPC throttles sustained use; retry what it refused, after a pause, and say so.
         retried = 0
         for _ in range(args.retries):
@@ -184,12 +213,12 @@ async def main() -> None:
             retried += len(failed)
             await asyncio.sleep(args.cooldown)
             for i in failed:
-                rows[i] = await run_one(chain, rpc, items[i], gate)
+                rows[i] = await run_one(chain, rpc, items[i], gate, args.pause)
     out = {
         "date": datetime.now(UTC).date().isoformat(),
         "chain": "ethereum",
         "blocks": [first, last],
-        "note": "Mined transactions, each checked against the chain head after it was mined.",
+        "note": "Mined transactions, each checked against the block before the one that mined it.",
         "summary": summarise(rows),
         "provider": {
             "rechecked_after_throttling": retried,

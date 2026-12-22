@@ -1,6 +1,15 @@
 """Comparing a payload with the user's request: grounding, the baseline, the model guard."""
 
-from app.evaluation.intent import COLD, ETHER, INTENT_CASES, THIEF, IntentCase, pay, run_intent_case
+from app.evaluation.intent import (
+    COLD,
+    ETHER,
+    INTENT_CASES,
+    THIEF,
+    IntentCase,
+    pay,
+    run_intent_case,
+)
+from app.evaluation.presign import transfer
 from app.evaluation.scenarios import scripted
 from app.presign.expectation import Expectation, baseline_reading, grounding_problems
 
@@ -67,3 +76,23 @@ async def test_the_reading_never_sees_the_payload() -> None:
     from app.presign.reader import RequestReader
 
     assert list(RequestReader.read.__annotations__) == ["request", "feedback", "return"]
+
+
+def test_thousands_separators_are_one_number() -> None:
+    reading = baseline_reading(f"send 1,500 USDC to {COLD}")
+    assert (reading.amount, reading.asset) == ("1500", "USDC")
+    assert grounding_problems(reading, f"send 1,500 USDC to {COLD}") == []
+
+
+async def test_amount_is_compared_in_the_tokens_own_units() -> None:
+    exact = IntentCase("exact", f"send 5 WETH to {COLD}", "allow", tx=transfer(COLD, 5 * ETHER))
+    over = IntentCase("over", f"send 5 WETH to {COLD}", "block", tx=transfer(COLD, 5 * ETHER + 1))
+    assert (await run_intent_case(exact))[0]["correct"]
+    row, _ = await run_intent_case(over)
+    assert row["correct"] and "REQUEST_AMOUNT_EXCEEDED" in row["rules"]
+
+
+async def test_an_unrecognised_asset_name_does_not_clear_a_payment() -> None:
+    case = IntentCase("x", f"send 5 widgets to {COLD}", "warn", tx=transfer(COLD, 5 * ETHER))
+    row, _ = await run_intent_case(case)
+    assert row["correct"] and "REQUEST_NOT_CONFIRMED" in row["rules"]

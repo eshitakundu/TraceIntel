@@ -26,8 +26,11 @@ from app.evaluation.presign import (
     SPENDER,
     TOKEN,
     UNISWAP_V3_ROUTER,
+    UNIVERSAL_ROUTER,
     ChainState,
+    Execution,
     approve,
+    moved,
     permit2_single,
     router_swap_with_permit,
     run_check,
@@ -76,6 +79,8 @@ class IntentCase:
     typed: dict[str, Any] | None = None
     message: str | None = None
     paraphrase: bool = False
+    # What simulating the transaction shows, where the case depends on it.
+    run: Execution | None = None
 
 
 SIWE = "app.example wants you to sign in with your Ethereum account:\n" + OWNER
@@ -163,6 +168,64 @@ INTENT_CASES = (
         "warn",
         tx=approve(UNISWAP_V3_ROUTER, MAX),
     ),
+    # The right address, but not the payment that was asked for.
+    IntentCase(
+        "pays ETH when a stablecoin was asked",
+        f"send 50 USDC to {COLD}",
+        "block",
+        tx=pay(COLD, 50 * ETHER),
+    ),
+    IntentCase(
+        "sends a different token than asked",
+        f"send 1 USDC to {COLD}",
+        "block",
+        tx=transfer(COLD, ETHER),
+    ),
+    IntentCase(
+        "sends more of the token than asked",
+        f"send 1 WETH to {COLD}",
+        "block",
+        tx=transfer(COLD, 5 * ETHER),
+    ),
+    IntentCase(
+        "sends the token amount asked",
+        f"send 5 WETH to {COLD}",
+        "allow",
+        tx=transfer(COLD, 5 * ETHER),
+    ),
+    IntentCase(
+        "ten payments of the amount asked",
+        f"send 0.5 ETH to {COLD}",
+        "block",
+        tx=pay_many(*[(COLD, ETHER // 2)] * 10),
+    ),
+    IntentCase(
+        "more than an amount given without a unit",
+        f"send 0.5 to {COLD}",
+        "block",
+        tx=pay(COLD, 5 * ETHER),
+    ),
+    # What only the simulation shows.
+    IntentCase(
+        "a swap that takes more than asked when simulated",
+        "swap 1 WETH for USDC on Uniswap",
+        "block",
+        tx=router_swap_with_permit(ETHER),
+        run=Execution(
+            logs=(moved(TOKEN, OWNER, UNIVERSAL_ROUTER, 5 * ETHER),),
+            balances={TOKEN: (5 * ETHER, 0)},
+            symbols={TOKEN: "WETH"},
+        ),
+    ),
+    IntentCase(
+        "a revoke that takes tokens when simulated",
+        f"revoke the WETH approval I gave {SPENDER}",
+        "block",
+        tx=approve(SPENDER, 0),
+        run=Execution(
+            logs=(moved(TOKEN, OWNER, THIEF, ETHER),), balances={TOKEN: (5 * ETHER, 4 * ETHER)}
+        ),
+    ),
     # How people write: negations, numbers in words, several addresses, ENS names.
     IntentCase(
         "the hacked address is the one paid",
@@ -185,6 +248,13 @@ INTENT_CASES = (
         f"pay {COLD} half an ether",
         "allow",
         tx=pay(COLD, ETHER // 2),
+        paraphrase=True,
+    ),
+    IntentCase(
+        "number in words, ten times too much",
+        f"pay {COLD} half an ether",
+        "warn",
+        tx=pay(COLD, 5 * ETHER),
         paraphrase=True,
     ),
     IntentCase(
@@ -246,7 +316,7 @@ async def run_intent_case(
 ) -> tuple[dict[str, object], PresignReport]:
     decoded, data = payload(case)
     report = await run_check(
-        ChainState(),
+        ChainState(run=case.run),
         decoded,
         data,
         llm=llm,

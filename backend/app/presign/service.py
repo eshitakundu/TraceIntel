@@ -1,4 +1,4 @@
-"""Pre-sign check: decode → read at one pinned block → spender tools → rules → report.
+"""Pre-sign check: decode → simulate and read at one pinned block → spender tools → rules.
 
 The verdict comes from rules.py. The optional explanation (explain.py) can only select
 claims this module wrote, and cannot change the verdict.
@@ -19,10 +19,19 @@ from app.models.base import FrozenModel
 from app.models.blockchain import Evidence
 from app.models.interpretation import CitedClaim, ReportDraft, ToolName
 from app.presign.expectation import Expectation, baseline_reading, compare
-from app.presign.intents import Decoded, Intent, Listing, ListingItem, unlimited
+from app.presign.intents import (
+    MAX_INTENTS,
+    Decoded,
+    Intent,
+    Listing,
+    ListingItem,
+    TxInput,
+    unlimited,
+)
 from app.presign.outflows import Outflow
-from app.presign.reads import State, read_state
+from app.presign.reads import State, TokenInfo, read_state, read_tokens
 from app.presign.rules import Facts, Reason, Severity, evaluate
+from app.presign.simulation import AssetChange, Simulation, simulate, undeclared
 
 CHECK_TIMEOUT = 20
 # Dating an unknown spender walks past blocks, so tools get more time than a single read.
@@ -75,6 +84,8 @@ class PresignReport(FrozenModel):
     checks: tuple[CheckStep, ...]
     explanation: Explanation | None = None
     request: RequestReading | None = None
+    # What executing the transaction did. None for signatures and messages.
+    simulation: Simulation | None = None
     duration_ms: int
     note: str = "Read-only check. Nothing was signed or sent."
 
@@ -257,10 +268,14 @@ class ChainRead:
     checks: list[CheckStep] = field(default_factory=list)
     gaps: list[str] = field(default_factory=list)
     state_ids: dict[str, str] = field(default_factory=dict)
+    tokens: dict[str, TokenInfo] = field(default_factory=dict)
+    simulation: Simulation | None = None
+    # Permissions only the simulation found.
+    hidden: list[Facts] = field(default_factory=list)
 
 
-async def pin_block(rpc: RpcClient) -> BlockRef:
-    latest = await rpc.call("eth_getBlockByNumber", ["latest", False])
+async def pin_block(rpc: RpcClient, at: int | None = None) -> BlockRef:
+    latest = await rpc.call("eth_getBlockByNumber", ["latest" if at is None else hex(at), False])
     return BlockRef(
         number=int(latest["number"], 16),
         hash=latest["hash"],
@@ -298,12 +313,30 @@ async def investigate(ctx: ToolContext, granting: list[Facts], read: ChainRead) 
                 pending.append(("upgrade_control", pid))
 
 
+def sent_tokens(decoded: Decoded) -> list[str]:
+    return list(
+        dict.fromkeys(
+            f.asset
+            for f in decoded.outflows
+            if f.asset and f.recipient and f.kind in ("token", "token_or_nft")
+        )
+    )
+
+
 async def read_chain(
-    rpc: RpcClient, chain: Chain, readable: list[Facts], granting: list[Facts]
+    rpc: RpcClient,
+    chain: Chain,
+    decoded: Decoded,
+    items: list[Facts],
+    tx: TxInput | None = None,
+    at: int | None = None,
 ) -> ChainRead:
-    """Pin a block, read owner and token state for every intent, investigate every spender,
-    then check the block is still canonical. Raises BlockMoved if it is not."""
-    block = await pin_block(rpc)
+    """Pin a block, simulate the transaction, read owner and token state for every intent,
+    investigate every spender, then check the block is still canonical. Raises BlockMoved
+    if it is not."""
+    granting = [f for f in items if f.intent.grants]
+    readable = [f for f in items if f.intent.grants or f.intent.may_be_nft]
+    block = await pin_block(rpc, at)
     tag = {"blockHash": block.hash, "requireCanonical": True}
     read = ChainRead(block=block)
     read.evidence.append(
@@ -314,17 +347,57 @@ async def read_chain(
             data_json=block.model_dump_json(),
         )
     )
-    states = await asyncio.gather(
-        *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in readable)
-    )
-    for facts, (state, item) in zip(readable, states, strict=True):
-        facts.state = state
-        read.state_ids[facts.pid] = item.id
-        read.evidence.append(item)
-        if state.is_nft:
-            # approve(x, id) on an ERC-721 collection grants that token.
-            facts.intent = facts.intent.model_copy(update={"grants": True})
-            granting.append(facts)
+
+    async def states(group: list[Facts]) -> None:
+        found = await asyncio.gather(
+            *(read_state(rpc, f.intent, tag, f"presign:state:{f.pid}") for f in group)
+        )
+        for facts, (state, item) in zip(group, found, strict=True):
+            facts.state = state
+            read.state_ids[facts.pid] = item.id
+            read.evidence.append(item)
+            if state.is_nft:
+                # approve(x, id) on an ERC-721 collection grants that token.
+                facts.intent = facts.intent.model_copy(update={"grants": True})
+                if facts not in granting:
+                    granting.append(facts)
+
+    async def run() -> None:
+        if tx is None:
+            return
+        started = time.monotonic()
+        read.simulation, evidence = await simulate(rpc, tx, decoded, tag)
+        read.checks.append(
+            CheckStep(
+                name="simulation",
+                permission_id="tx",
+                status="error" if read.simulation.status == "unavailable" else "ok",
+                duration_ms=_ms(started),
+            )
+        )
+        if evidence:
+            read.evidence.append(evidence)
+        else:
+            read.gaps.append(
+                "The transaction could not be simulated, so only its decoded effects are checked."
+            )
+
+    async def names() -> None:
+        if tokens := sent_tokens(decoded):
+            read.tokens, evidence = await read_tokens(rpc, tokens, tag)
+            read.evidence.append(evidence)
+
+    await asyncio.gather(states(readable), run(), names())
+    if read.simulation:
+        extra = undeclared(read.simulation, decoded)
+        room = MAX_INTENTS - len(items)
+        if len(extra) > room:
+            read.simulation = read.simulation.model_copy(update={"truncated": True})
+        read.hidden = [
+            Facts(pid=f"p{len(items) + i}", intent=intent) for i, intent in enumerate(extra[:room])
+        ]
+        granting += read.hidden
+        await states(read.hidden)
     await investigate(tool_context(rpc, chain, granting, tag, block), granting, read)
     after = await rpc.call("eth_getBlockByNumber", [hex(block.number), False])
     if not after or after.get("hash") != block.hash:
@@ -332,7 +405,9 @@ async def read_chain(
     return read
 
 
-def outflow_claim(index: int, flow: Outflow, chain: Chain) -> CitedClaim:
+def outflow_claim(
+    index: int, flow: Outflow, chain: Chain, token: TokenInfo | None = None
+) -> CitedClaim:
     what = {
         "native": f"{chain.native_symbol}",
         "token": f"token {short(flow.asset or '')}",
@@ -346,15 +421,50 @@ def outflow_claim(index: int, flow: Outflow, chain: Chain) -> CitedClaim:
     if flow.kind == "native" and flow.amount_raw is not None:
         what = amount(flow.amount_raw, 18, False) + f" {chain.native_symbol}"
     elif flow.amount_raw is not None and flow.kind in ("token", "token_or_nft"):
-        what = f"{flow.amount_raw} base units of {what}"
+        label = safe_label(token.symbol) if token else None
+        if token and token.decimals is not None and label:
+            what = f"{amount(flow.amount_raw, token.decimals)} {label} ({short(flow.asset or '')})"
+        else:
+            what = f"{flow.amount_raw} base units of {what}"
     if flow.token_id is not None:
         what += f" (ID {flow.token_id})"
     return CitedClaim(
         id=f"o{index}",
         text=f"{flow.via} would send {what} to {short(flow.recipient or '')}, which is not "
         "the signer.",
-        evidence_ids=("input",),
+        evidence_ids=("input", "presign:tokens") if token else ("input",),
     )
+
+
+def change_text(change: AssetChange, chain: Chain) -> str:
+    """One balance change in words. A token names itself, so its address always follows."""
+    if change.kind == "native":
+        return f"{amount(change.amount_raw, 18)} {chain.native_symbol}"
+    where = short(change.asset or "")
+    if change.kind == "nft":
+        units = "" if change.amount_raw == "1" else f"{change.amount_raw} of "
+        return f"{units}NFT #{(change.token_id or '')[:12]} of collection {where}"
+    label = safe_label(change.symbol)
+    text = f"{amount(change.amount_raw, change.decimals)} " + (
+        f"{label} ({where})" if label else f"of token {where}"
+    )
+    return text + (" (all of it)" if change.emptied else "")
+
+
+def simulation_claim(result: Simulation, chain: Chain) -> CitedClaim:
+    def listed(changes: list[AssetChange]) -> str:
+        shown = ", ".join(change_text(c, chain) for c in changes[:6])
+        return shown + (f" and {len(changes) - 6} more" if len(changes) > 6 else "")
+
+    if result.status == "fails":
+        text = "Simulated on the checked block, the transaction fails."
+    elif not result.changes:
+        text = "Simulated on the checked block, the transaction changes none of your balances."
+    else:
+        parts = [f"you send {listed(result.losses)}"] if result.losses else []
+        parts += [f"you receive {listed(result.gains)}"] if result.gains else []
+        text = f"Simulated on the checked block: {' and '.join(parts)}, before gas."
+    return CitedClaim(id="sim", text=text, evidence_ids=("simulation",))
 
 
 def listing_claim(listing: Listing) -> CitedClaim:
@@ -417,6 +527,18 @@ def request_claim(reading: RequestReading) -> CitedClaim:
     )
 
 
+def executable(decoded: Decoded, payload: dict[str, Any]) -> TxInput | None:
+    """The transaction to simulate, when the payload is one and its fields can be read."""
+    if decoded.source != "transaction":
+        return None
+    try:
+        tx = TxInput.model_validate(payload)
+        bytes.fromhex(tx.data[2:])
+        return tx if tx.wei >= 0 else None
+    except ValueError:
+        return None
+
+
 async def check(
     chain: Chain,
     rpc: RpcClient,
@@ -426,9 +548,11 @@ async def check(
     llm: Any = None,
     settings: Any = None,
     request: str | None = None,
+    at: int | None = None,
 ) -> PresignReport:
     """Check a payload. With `request`, the user's own words are read (by a model when one
-    is configured) and compared with the payload; see expectation.py for what that may do."""
+    is configured) and compared with the payload; see expectation.py for what that may do.
+    `at` checks against that block instead of the latest one."""
     started = time.monotonic()
     catalog = Catalog()
     evidence: list[Evidence] = [
@@ -458,23 +582,22 @@ async def check(
             evidence_ids=("input",),
         )
     )
-    for index, flow in enumerate(decoded.outflows):
-        if flow.kind != "listing":
-            catalog.add(outflow_claim(index, flow, chain))
-    if decoded.listing is not None:
-        catalog.add(listing_claim(decoded.listing))
     items = [Facts(pid=f"p{i}", intent=intent) for i, intent in enumerate(decoded.intents)]
-    granting = [f for f in items if f.intent.grants]
-    readable = [f for f in items if f.intent.grants or f.intent.may_be_nft]
     checks: list[CheckStep] = []
     gaps: list[str] = []
     block: BlockRef | None = None
     state_ids: dict[str, str] = {}
-    if readable:
+    tokens: dict[str, TokenInfo] = {}
+    simulation: Simulation | None = None
+    hidden: list[Facts] = []
+    tx = executable(decoded, payload)
+    if tx is not None or any(f.intent.grants or f.intent.may_be_nft for f in items):
         try:
             async with asyncio.timeout(CHECK_TIMEOUT):
-                read = await read_chain(rpc, chain, readable, granting)
+                read = await read_chain(rpc, chain, decoded, items, tx, at)
             block, checks, gaps, state_ids = read.block, read.checks, read.gaps, read.state_ids
+            tokens, simulation, hidden = read.tokens, read.simulation, read.hidden
+            items += hidden
             evidence += read.evidence
             for claim in read.claims:
                 catalog.add(claim)
@@ -485,12 +608,19 @@ async def check(
                 "Chain state could not be read consistently"
                 + (" (the block changed during reads)." if isinstance(exc, BlockMoved) else ".")
             )
-            for facts in readable:
+            for facts in items:
                 facts.state, facts.spender, facts.failed_tools = (
                     None,
                     SpenderFacts(),
                     ["spender_profile"],
                 )
+    for index, flow in enumerate(decoded.outflows):
+        if flow.kind != "listing":
+            catalog.add(outflow_claim(index, flow, chain, tokens.get(flow.asset or "")))
+    if decoded.listing is not None:
+        catalog.add(listing_claim(decoded.listing))
+    if simulation is not None and simulation.status != "unavailable":
+        catalog.add(simulation_claim(simulation, chain))
     for facts in items:
         for claim in intent_claims(facts, "input", state_ids.get(facts.pid)):
             catalog.add(claim)
@@ -512,7 +642,9 @@ async def check(
             )
         )
         catalog.add(request_claim(reading))
-        request_check = compare(reading.expectation, decoded, [f.intent for f in items], request)
+        request_check = compare(
+            reading.expectation, decoded, [f.intent for f in items], request, tokens, simulation
+        )
     decision, reasons = evaluate(
         decoded,
         chain.chain_id,
@@ -520,6 +652,8 @@ async def check(
         set(catalog.by_id()),
         block.timestamp if block else None,
         request_check,
+        simulation,
+        tuple(f.pid for f in hidden),
     )
     for index, reason in enumerate(reasons):
         support = [catalog.by_id()[c] for c in reason.claim_ids if c in catalog.by_id()]
@@ -565,5 +699,6 @@ async def check(
         checks=tuple(checks),
         explanation=explanation,
         request=reading,
+        simulation=simulation,
         duration_ms=_ms(started),
     )

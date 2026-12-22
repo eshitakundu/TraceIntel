@@ -150,11 +150,8 @@ class TxInput(FrozenModel):
 
     @property
     def wei(self) -> int:
-        """The value sent with the call; an unreadable value counts as none."""
-        try:
-            return _int(self.value)
-        except ValueError:
-            return 0
+        """The value sent with the call. Raises ValueError when it is not a whole number."""
+        return _int(self.value)
 
 
 # EIP-712 structs of the recognised permits, as "type name" fields in signing order. Signers
@@ -206,7 +203,11 @@ def decode_transaction_intent(tx: TxInput) -> Decoded:
     data = tx.data.lower()
     if not HEX.fullmatch(data):
         return Decoded(source="transaction", status="unrecognised", note="Calldata is not hex.")
-    return _decode_call(tx.sender.lower(), tx.to.lower(), data, 0, tx.wei)
+    try:
+        value = tx.wei
+    except ValueError:
+        return _unknown("The value is not a whole number of wei, so what it sends is unknown.")
+    return _decode_call(tx.sender.lower(), tx.to.lower(), data, 0, value)
 
 
 def _with_outflows(decoded: Decoded, flows: list[Outflow]) -> Decoded:

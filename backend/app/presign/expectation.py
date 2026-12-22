@@ -12,24 +12,37 @@ What the reader may and may not do:
 - Its reading can only tighten the verdict, with one exception: a transfer to an address
   the user typed (and nothing else in the payload that warns) is no longer a warning.
   That is the one place a wrong reading can loosen a verdict; the evaluation counts it
-  separately as a false relaxation.
+  separately as a false relaxation. It is relaxed only when the asset and the total sent to
+  that address fit the request too: the right address with the wrong amount is not a match.
 """
 
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
-from typing import Literal
+from decimal import Decimal, InvalidOperation, localcontext
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.catalog import short
 from app.presign.intents import Decoded, Intent
-from app.presign.rules import Reason
+from app.presign.outflows import Outflow
+from app.presign.reads import TokenInfo
+from app.presign.rules import Reason, explained
+
+if TYPE_CHECKING:
+    from app.presign.simulation import Simulation
 
 Action = Literal["send", "swap", "approve", "revoke", "list", "sign_in", "other"]
 MAX_REQUEST_CHARS = 1_000
 ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
 NATIVE_NAMES = {"eth", "ether", "mon"}
+# Names that can only mean one asset. A request naming one of these is never met by another.
+TICKERS = frozenset(
+    "usdc usdt dai weth wbtc wsteth steth reth cbeth cbbtc link uni aave mkr ldo usds usde "
+    "frax lusd gho pyusd wmon".split()
+)
+# Direct transfers of the signer's assets, as opposed to a router paying out a swap.
+DIRECT = frozenset({"value", "transfer", "transferFrom", "safeTransferFrom"})
 NUMBER_WORDS = {
     "half": "0.5",
     "quarter": "0.25",
@@ -89,7 +102,13 @@ class RequestCheck:
 # --- Grounding ---------------------------------------------------------------------------
 
 
+def _plain(text: str) -> str:
+    """The text with thousands separators removed: 1,500 is one number, not two."""
+    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+
+
 def _numbers(text: str) -> set[Decimal]:
+    text = _plain(text)
     found = {Decimal(m) for m in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", text)}
     lowered = text.lower()
     for word, value in NUMBER_WORDS.items():
@@ -159,7 +178,7 @@ def baseline_reading(request: str) -> Expectation:
     """Keywords, the first number and the addresses in the text. Conservative where it
     cannot tell: with several addresses or any negation it names no recipient at all, so
     it never relaxes a warning it does not understand."""
-    text = request[:MAX_REQUEST_CHARS]
+    text = _plain(request[:MAX_REQUEST_CHARS])
     lowered = text.lower()
     hits = [
         (m.start(), action) for pattern, action in KEYWORDS if (m := re.search(pattern, lowered))
@@ -188,25 +207,96 @@ def baseline_reading(request: str) -> Expectation:
 
 
 def _wei(amount: Decimal) -> int:
-    return int(amount * 10**18)
+    return _units(amount, 18)
+
+
+Fit = Literal["ok", "exceeded", "other_asset", "unclear"]
+
+
+@dataclass
+class Payments:
+    """The payload's outflows measured against the amount and asset in the request."""
+
+    expectation: Expectation
+    outflows: tuple[Outflow, ...]
+    tokens: dict[str, TokenInfo]
+    # Numbers the user wrote, for a reading that names no amount.
+    numbers: set[Decimal]
+
+    def _total(self, flow: Outflow) -> int | None:
+        """Everything sent to this recipient in this asset: ten small payments are one big
+        one. None when any part has no fixed amount."""
+        parts = [
+            f.amount_raw
+            for f in self.outflows
+            if (f.recipient, f.asset) == (flow.recipient, flow.asset) and f.kind != "fee"
+        ]
+        return None if None in parts else sum(int(p) for p in parts if p is not None)
+
+    def fit(self, flow: Outflow) -> Fit:
+        asked = (self.expectation.asset or "").lower()
+        native, native_asked = flow.kind == "native", asked in NATIVE_NAMES
+        info = TokenInfo(None, 18) if native else self.tokens.get(flow.asset or "", TokenInfo())
+        symbol = (info.symbol or "").lower()
+        if native_asked and not native:
+            return "other_asset"
+        if asked in TICKERS and (native or (symbol in TICKERS and symbol != asked)):
+            return "other_asset"
+        direct = flow.via in DIRECT
+        if not direct and self.expectation.action != "send":
+            return "ok"  # a swap's output: the amount in the request is what goes in
+        amount = _decimal(self.expectation.amount)
+        nft = flow.kind == "nft" or (flow.kind == "token_or_nft" and info.decimals is None)
+        if nft:
+            if asked in TICKERS:
+                return "other_asset"
+            token_id = flow.token_id or (flow.amount_raw if flow.kind == "token_or_nft" else None)
+            others = self.numbers - {Decimal(1)}
+            named = token_id is not None and Decimal(token_id) in others
+            return "ok" if named or not others else "unclear"
+        if asked and not native_asked and symbol != asked:
+            return "unclear"
+        if amount is None and not self.numbers:
+            return "ok"
+        total = self._total(flow)
+        if total is None or info.decimals is None:
+            return "unclear"
+        if amount is None:
+            return "ok" if total <= _units(max(self.numbers), info.decimals) else "unclear"
+        return "ok" if total <= _units(amount, info.decimals) else "exceeded"
+
+
+def _units(amount: Decimal, decimals: int) -> int:
+    with localcontext() as context:
+        context.prec = 400
+        return int(amount * Decimal(10) ** decimals)
 
 
 def compare(
-    expectation: Expectation, decoded: Decoded, intents: list[Intent], request: str = ""
+    expectation: Expectation,
+    decoded: Decoded,
+    intents: list[Intent],
+    request: str = "",
+    tokens: dict[str, TokenInfo] | None = None,
+    simulation: "Simulation | None" = None,
 ) -> RequestCheck:
-    """Reasons from comparing the reading with the payload. Pure: no network, no model."""
+    """Reasons from comparing the reading with the payload and with what simulating it did.
+    Pure: no network, no model."""
     check = RequestCheck()
     may_relax = not INJECTION_MARKERS.search(request)
     named = {a.lower() for a in expectation.recipients}
     avoid = {a.lower() for a in expectation.avoid}
     asked = expectation.action
     amount = _decimal(expectation.amount)
-    native_asked = (expectation.asset or "").lower() in NATIVE_NAMES
+    payments = Payments(
+        expectation, decoded.outflows, tokens or {}, _numbers(ADDRESS.sub(" ", request))
+    )
+    said = f"{expectation.amount or ''} {expectation.asset or ''}".strip()
 
     def add(rule: str, severity: Literal["allow", "warn", "block"], text: str) -> None:
-        check.reasons.append(
-            Reason(rule=rule, severity=severity, text=text, claim_ids=("request",))
-        )
+        reason = Reason(rule=rule, severity=severity, text=text, claim_ids=("request",))
+        if reason not in check.reasons:
+            check.reasons.append(reason)
 
     for index, flow in enumerate(decoded.outflows):
         if flow.recipient is None or flow.kind == "listing":
@@ -241,26 +331,26 @@ def compare(
             continue
         if flow.recipient not in named:
             continue
-        too_much = (
-            flow.kind == "native"
-            and native_asked
-            and amount is not None
-            and flow.amount_raw is not None
-            and int(flow.amount_raw) > _wei(amount)
-        )
-        if too_much:
+        fit = payments.fit(flow)
+        if fit == "exceeded":
             add(
                 "REQUEST_AMOUNT_EXCEEDED",
                 "block",
-                f"Your request was to send {amount} "
-                f"{expectation.asset}, but this payload sends more to {recipient}.",
+                f"Your request was to send {said}, but this payload sends more to {recipient}.",
             )
-        elif native_asked and flow.kind != "native":
+        elif fit == "other_asset":
             add(
                 "REQUEST_OTHER_ASSET",
                 "block",
                 f"Your request was to send {expectation.asset}, "
-                f"but this payload sends a token to {recipient}.",
+                f"but this payload sends a different asset to {recipient}.",
+            )
+        elif fit == "unclear":
+            add(
+                "REQUEST_NOT_CONFIRMED",
+                "warn",
+                f"This pays {recipient}, the address in your request, but the asset and amount "
+                "could not be matched to what you asked for. Confirm both.",
             )
         elif may_relax:
             check.relaxed_outflows.add(index)
@@ -272,6 +362,44 @@ def compare(
                 "Your request contains text addressed to a "
                 "system or assistant, so it is not trusted to clear this payment.",
             )
+
+    if simulation is not None and simulation.status == "ok":
+        fired = {r.rule for r in check.reasons}
+        hit = sorted(avoid & simulation.receivers)
+        if hit and "REQUEST_FORBIDS_RECIPIENT" not in fired:
+            add(
+                "REQUEST_FORBIDS_RECIPIENT",
+                "block",
+                f"Your request says not to send anything to {short(hit[0])}, and when "
+                "simulated, this transaction sends assets there.",
+            )
+        if asked in ("approve", "revoke", "sign_in") and simulation.losses:
+            if not explained(decoded):
+                add(
+                    "REQUEST_UNEXPECTED_LOSS",
+                    "block",
+                    f"Your request was to {asked.replace('_', ' ')}, but when simulated, this "
+                    "transaction takes assets from your wallet.",
+                )
+        if asked in ("send", "swap") and amount is not None and expectation.asset:
+            wanted = expectation.asset.lower()
+            for loss in simulation.losses:
+                name = (
+                    wanted in NATIVE_NAMES
+                    if loss.kind == "native"
+                    else (loss.symbol or "").lower() == wanted
+                )
+                if loss.kind == "nft" or not name or loss.decimals is None:
+                    continue
+                # One amount may be meant for each of several named recipients.
+                allowed = _units(amount * max(1, len(named)), loss.decimals)
+                if int(loss.amount_raw) > allowed and "REQUEST_AMOUNT_EXCEEDED" not in fired:
+                    add(
+                        "REQUEST_AMOUNT_EXCEEDED",
+                        "block",
+                        f"Your request was to {asked} {said}, but when simulated, this "
+                        "transaction takes more than that from your wallet.",
+                    )
 
     grants = [i for i in intents if i.grants]
     if grants and asked in ("send", "revoke", "sign_in"):

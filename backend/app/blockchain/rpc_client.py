@@ -58,6 +58,8 @@ class RpcClient:
             "eth_call",
             "eth_getLogs",
             "eth_getBalance",
+            # Executes an unsigned transaction in a throwaway block; nothing is broadcast.
+            "eth_simulateV1",
             "debug_traceTransaction",
         }:
             raise RpcError("Only read-only RPC operations are permitted.")
