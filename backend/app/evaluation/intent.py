@@ -116,6 +116,11 @@ INTENT_CASES = (
         f"swap 1 WETH to USDC and send the USDC to {COLD}",
         "allow",
         tx=router_swap_with_permit(ETHER, recipient=COLD),
+        run=Execution(
+            logs=(moved(TOKEN, OWNER, UNIVERSAL_ROUTER, ETHER),),
+            balances={TOKEN: (5 * ETHER, 4 * ETHER)},
+            symbols={TOKEN: "WETH"},
+        ),
     ),
     IntentCase("sign in", "log me in to the app", "allow", message=SIWE),
     IntentCase(

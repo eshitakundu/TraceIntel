@@ -101,6 +101,8 @@ class Execution:
     reverts: str | None = None
     # A top-level JSON-RPC error code instead of a result.
     error: int | None = None
+    # How the transaction differs when it runs again: "reverts" or "other logs".
+    second: str | None = None
 
 
 def event(address: str, signature: str, *topics: str | int, data: int = 0) -> dict[str, Any]:
@@ -122,7 +124,11 @@ def simulated(run: Execution, calls: list[dict[str, str]]) -> list[dict[str, Any
         value: str | None = None
         if call["from"] == OWNER:
             ran = True
-            if run.reverts is None:
+            if len(calls) > 1 and run.second == "reverts":
+                answer["status"] = "0x0"
+            elif len(calls) > 1 and run.second:
+                answer["logs"] = []
+            elif run.reverts is None:
                 answer["logs"] = list(run.logs)
             else:
                 reason = "0x08c379a0" + encode(["string"], [run.reverts]).hex()
@@ -181,7 +187,21 @@ def days_ago(days: float) -> int:
     return HEAD - int(days * 86400 / BLOCK_SECONDS)
 
 
-def scripted_chain(world: ChainState) -> httpx.MockTransport:
+def faithful(params: list[Any], tx: dict[str, Any]) -> bool:
+    """Whether a simulation request runs exactly this transaction, on the pinned block."""
+    calls = params[0]["blockStateCalls"][0]["calls"]
+    ours = [c for c in calls if c["from"] == OWNER]
+    return (
+        len(ours) == 1
+        and ours[0]["to"] == tx["to"].lower()
+        and ours[0]["input"] == tx["data"]
+        and int(ours[0]["value"], 16) == int(tx["value"], 0)
+        and params[0]["traceTransfers"] is True
+        and params[1] == {"blockHash": BLOCK_HASH, "requireCanonical": True}
+    )
+
+
+def scripted_chain(world: ChainState, payload: dict[str, Any] | None = None) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         method, params = body["method"], body["params"]
@@ -258,6 +278,7 @@ def scripted_chain(world: ChainState) -> httpx.MockTransport:
             else:
                 return error()
         elif method == "eth_simulateV1" and world.run is not None:
+            assert payload is None or faithful(params, payload), "simulated something else"
             if world.run.error is not None:
                 return httpx.Response(
                     200, json={"id": body["id"], "error": {"code": world.run.error}}
@@ -893,7 +914,7 @@ async def run_check(
 ) -> PresignReport:
     """The real check against a scripted chain. Offline (no model key) unless settings
     are given."""
-    async with httpx.AsyncClient(transport=scripted_chain(world)) as client:
+    async with httpx.AsyncClient(transport=scripted_chain(world, payload)) as client:
         rpc = RpcClient(client, "https://scenario.invalid")
         return await check(
             ETHEREUM,

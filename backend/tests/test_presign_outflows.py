@@ -52,7 +52,10 @@ def test_transfer_from_only_counts_the_signers_own_assets() -> None:
 
 def test_native_value_counts_unless_paid_to_a_published_contract() -> None:
     assert decode_transaction_intent(tx(KEY, value=10**18)).outflows[0].kind == "native"
-    assert decode_transaction_intent(tx(UNIVERSAL_ROUTER, value=10**18)).outflows == ()
+    refund = selector("refundETH()")
+    assert decode_transaction_intent(tx(UNIVERSAL_ROUTER, refund, value=10**18)).outflows == ()
+    # With no calldata the router is not being used, only paid.
+    assert decode_transaction_intent(tx(UNIVERSAL_ROUTER, value=10**18)).outflows
 
 
 def test_swap_router_recipient_is_read_from_the_arguments() -> None:

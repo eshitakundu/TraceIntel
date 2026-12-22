@@ -19,6 +19,12 @@ export default function SimulationPanel({
           payload says is checked.
         </p>
       )}
+      {simulation.status === "unstable" && (
+        <p className="simulation-note">
+          It ran, but what it does could not be measured reliably: it behaved
+          differently a second time, or its results made no sense.
+        </p>
+      )}
       {simulation.status === "fails" && (
         <p className="simulation-note">
           {simulation.insufficient_funds
@@ -51,7 +57,7 @@ export default function SimulationPanel({
                 </span>
                 <span className="balance-source">
                   {source && <code title={change.asset ?? ""}>{source}</code>}
-                  {change.emptied && <span>all of it</span>}
+                  {change.emptied && <span>all or nearly all of it</span>}
                 </span>
               </li>
             );

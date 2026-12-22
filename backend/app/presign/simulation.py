@@ -48,6 +48,8 @@ SIMULATION_TIMEOUT = 8
 MAX_TOKENS = 12
 MAX_GRANTS = 8
 MAX_LOGS = 2_000
+# Less than this in native currency is dust, not something given in return.
+DUST = 10**14
 MAX_EVIDENCE = 50_000
 # The most gas one Ethereum transaction may use (EIP-7825). A cap also stops a payload from
 # burning the whole simulated block, which would leave none for the reads after it.
@@ -85,7 +87,7 @@ class AssetChange(FrozenModel):
     direction: Literal["out", "in"]
     amount_raw: Quantity
     token_id: Quantity | None = None
-    # The whole balance held before the transaction left.
+    # At least 95% of the balance held before the transaction left.
     emptied: bool = False
     # Who received it straight from the signer.
     recipients: tuple[Address, ...] = ()
@@ -99,8 +101,9 @@ class NftApproval(FrozenModel):
 
 class Simulation(FrozenModel):
     # ok: it ran. fails: it ran and reverted, or the signer cannot pay its value.
+    # unstable: it ran, but not the same way twice, or its effects could not be measured.
     # unavailable: the provider could not simulate it, which proves nothing either way.
-    status: Literal["ok", "fails", "unavailable"]
+    status: Literal["ok", "fails", "unstable", "unavailable"]
     # The contract's own words when it reverts. Untrusted text; rules never read it.
     revert_reason: str | None = None
     insufficient_funds: bool = False
@@ -120,10 +123,26 @@ class Simulation(FrozenModel):
 
     @property
     def gains(self) -> list[AssetChange]:
-        return [c for c in self.changes if c.direction == "in"]
+        """What came back, worth counting. NFTs reported only by a log are left out in
+        _changes, and dust here; a worthless token cannot be told from a real one."""
+        return [
+            c
+            for c in self.changes
+            if c.direction == "in" and (c.kind != "native" or int(c.amount_raw) >= DUST)
+        ]
 
 
 UNAVAILABLE = Simulation(status="unavailable")
+MISBEHAVED = (
+    ValueError,
+    TypeError,
+    KeyError,
+    IndexError,
+    AttributeError,
+    OverflowError,
+    TimeoutError,
+    DecodingError,
+)
 
 
 @dataclass
@@ -158,63 +177,73 @@ def read_logs(logs: list[dict[str, Any]], owner: str) -> Touched:
     sent: list[str] = []
     mentioned: list[str] = []
     for log in logs[:MAX_LOGS]:
-        address = str(log["address"]).lower()
-        topics = [str(t).lower() for t in log["topics"]]
-        data = bytes.fromhex(str(log["data"])[2:])
-        if not topics:
-            continue
-        head, words = topics[0], [_as_address(t) for t in topics[1:]]
-        moved: list[tuple[int, int]] = []
-        sender = receiver = None
-        if head == TRANSFER and len(words) == 2:
-            sender, receiver = words
-        elif head == TRANSFER and len(words) == 3:
-            sender, receiver = words[:2]
-            moved = [(int(topics[3], 16), 1)]
-        elif head == TRANSFER_SINGLE and len(words) == 3:
-            sender, receiver = words[1:]
-            moved = [abi_decode(["uint256", "uint256"], data)]
-        elif head == TRANSFER_BATCH and len(words) == 3:
-            sender, receiver = words[1:]
-            moved = list(zip(*abi_decode(["uint256[]", "uint256[]"], data), strict=True))
-        if receiver is not None and sender is not None:
-            seen.receivers.add(receiver)
-            if sender == owner and receiver != owner:
-                _add(seen.recipients[address], receiver)
-            if address == NATIVE_LOG:
-                value = int.from_bytes(data)
-                seen.native += value * ((receiver == owner) - (sender == owner))
-                continue
-            if moved:
-                seen.collections.add(address)
-                for token_id, units in moved:
-                    if owner in (sender, receiver):
-                        seen.nfts[(address, token_id)] += units * (
-                            (receiver == owner) - (sender == owner)
-                        )
-                continue
-            if sender == owner:
-                _add(sent, address)
-        if owner not in words:
-            continue
-        if address == PERMIT2:
-            if head in PERMIT2_EVENTS and len(words) == 3 and words[0] == owner:
-                _add(seen.permit2, (words[1], words[2]))
-            continue
-        if head == APPROVAL and words[0] == owner and len(words) == 2:
-            _add(seen.allowances, (address, words[1]))
-        elif head == APPROVAL and words[0] == owner and len(words) == 3:
-            seen.collections.add(address)
-            if int(words[1], 16):
-                _add(seen.nft_approvals, (address, int(topics[3], 16), words[1]))
-        elif head == APPROVAL_FOR_ALL and words[0] == owner and len(words) == 2:
-            seen.collections.add(address)
-            _add(seen.operators, (address, words[1]))
-        # Any other event naming the signer (WETH's Deposit, a vault share) is worth a look.
-        _add(mentioned, address)
+        # A contract can emit a log no standard allows. It must not hide the others.
+        try:
+            _read_log(log, owner, seen, sent, mentioned)
+        except MISBEHAVED:
+            seen.truncated = True
     # Tokens the signer sent first, so noise from other contracts cannot push them out.
     seen.tokens = [t for t in dict.fromkeys([*sent, *mentioned]) if t not in seen.collections]
     return seen
+
+
+def _read_log(
+    log: dict[str, Any], owner: str, seen: Touched, sent: list[str], mentioned: list[str]
+) -> None:
+    address = str(log["address"]).lower()
+    topics = [str(t).lower() for t in log["topics"]]
+    data = bytes.fromhex(str(log["data"])[2:])
+    if not topics:
+        return
+    head, words = topics[0], [_as_address(t) for t in topics[1:]]
+    moved: list[tuple[int, int]] = []
+    sender = receiver = None
+    if head == TRANSFER and len(words) == 2:
+        sender, receiver = words
+    elif head == TRANSFER and len(words) == 3:
+        sender, receiver = words[:2]
+        moved = [(int(topics[3], 16), 1)]
+    elif head == TRANSFER_SINGLE and len(words) == 3:
+        sender, receiver = words[1:]
+        moved = [abi_decode(["uint256", "uint256"], data)]
+    elif head == TRANSFER_BATCH and len(words) == 3:
+        sender, receiver = words[1:]
+        moved = list(zip(*abi_decode(["uint256[]", "uint256[]"], data), strict=True))
+    if receiver is not None and sender is not None:
+        seen.receivers.add(receiver)
+        if sender == owner and receiver != owner:
+            _add(seen.recipients[address], receiver)
+        if address == NATIVE_LOG:
+            value = int.from_bytes(data)
+            seen.native += value * ((receiver == owner) - (sender == owner))
+            return
+        if moved:
+            seen.collections.add(address)
+            for token_id, units in moved:
+                if owner in (sender, receiver):
+                    seen.nfts[(address, token_id)] += units * (
+                        (receiver == owner) - (sender == owner)
+                    )
+            return
+        if sender == owner:
+            _add(sent, address)
+    if owner not in words:
+        return
+    if address == PERMIT2:
+        if head in PERMIT2_EVENTS and len(words) == 3 and words[0] == owner:
+            _add(seen.permit2, (words[1], words[2]))
+        return
+    if head == APPROVAL and words[0] == owner and len(words) == 2:
+        _add(seen.allowances, (address, words[1]))
+    elif head == APPROVAL and words[0] == owner and len(words) == 3:
+        seen.collections.add(address)
+        if int(words[1], 16):
+            _add(seen.nft_approvals, (address, int(topics[3], 16), words[1]))
+    elif head == APPROVAL_FOR_ALL and words[0] == owner and len(words) == 2:
+        seen.collections.add(address)
+        _add(seen.operators, (address, words[1]))
+    # Any other event naming the signer (WETH's Deposit, a vault share) is worth a look.
+    _add(mentioned, address)
 
 
 # A read placed before and after the transaction: (kind, contract, spender or None).
@@ -225,7 +254,12 @@ def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool]:
     tokens = [
         t for t in dict.fromkeys([*seen.tokens, *extra]) if t not in seen.collections | {PERMIT2}
     ]
-    probes: list[Probe] = [("balance", t, None) for t in tokens[:MAX_TOKENS]]
+    # balanceOf() on an ERC-721 collection counts the NFTs held.
+    collections = list(dict.fromkeys(token for token, _ in seen.nfts))
+    probes: list[Probe] = [
+        *(("balance", t, None) for t in tokens[:MAX_TOKENS]),
+        *(("count", c, None) for c in collections[:MAX_TOKENS]),
+    ]
     grants: list[Probe] = [
         *(("allowance", t, s) for t, s in seen.allowances),
         *(("permit2", t, s) for t, s in seen.permit2),
@@ -233,13 +267,13 @@ def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool]:
     ]
     return (
         probes + grants[:MAX_GRANTS],
-        len(tokens) > MAX_TOKENS or len(grants) > MAX_GRANTS,
+        max(len(tokens), len(collections)) > MAX_TOKENS or len(grants) > MAX_GRANTS,
     )
 
 
 def _read_call(probe: Probe, owner: str) -> tuple[str, str]:
     kind, token, spender = probe
-    if kind == "balance":
+    if kind in ("balance", "count"):
         return token, BALANCE_OF + arg(owner)
     assert spender is not None
     if kind == "allowance":
@@ -306,26 +340,35 @@ async def simulate(
     rpc: RpcClient, tx: TxInput, decoded: Decoded, tag: Any
 ) -> tuple[Simulation, Evidence | None]:
     """Run the transaction on the pinned block. Never raises for a provider or token that
-    misbehaves: that is `unavailable`, which the report shows as a coverage gap."""
+    misbehaves. If it cannot run at all it is `unavailable`, a coverage gap."""
+    action = {
+        "from": tx.sender.lower(),
+        "to": tx.to.lower(),
+        "input": tx.data,
+        "value": hex(tx.wei),
+        "gas": hex(TX_GAS),
+    }
     try:
         async with asyncio.timeout(SIMULATION_TIMEOUT):
-            return await _run(rpc, tx, decoded, tag)
+            (first,) = await _simulate(rpc, [action], tag)
+            first["status"], first["logs"]
     except RpcError as exc:
         if exc.code == INSUFFICIENT_FUNDS:
             result = Simulation(status="fails", insufficient_funds=True)
             return result, _evidence(tx, tag, {"error_code": exc.code})
         return UNAVAILABLE, None
-    except (
-        ValueError,
-        TypeError,
-        KeyError,
-        IndexError,
-        AttributeError,
-        OverflowError,
-        TimeoutError,
-        DecodingError,
-    ):
+    except MISBEHAVED:
         return UNAVAILABLE, None
+    if first["status"] != "0x1":
+        result = Simulation(status="fails", revert_reason=revert_text(first))
+        return result, _evidence(tx, tag, {"result": first})
+    # It ran. From here a failure to measure is the transaction's doing until shown
+    # otherwise, so it is a warning and not a gap that an attacker can cause.
+    try:
+        async with asyncio.timeout(SIMULATION_TIMEOUT):
+            return await _measure(rpc, tx, action, first, decoded, tag)
+    except (RpcError, *MISBEHAVED):
+        return Simulation(status="unstable"), _evidence(tx, tag, {"logs": first.get("logs")})
 
 
 def _evidence(tx: TxInput, tag: Any, data: dict[str, Any]) -> Evidence:
@@ -344,21 +387,19 @@ def _evidence(tx: TxInput, tag: Any, data: dict[str, Any]) -> Evidence:
     )
 
 
-async def _run(
-    rpc: RpcClient, tx: TxInput, decoded: Decoded, tag: Any
+def _events(call: dict[str, Any]) -> list[tuple[Any, ...]]:
+    return [(log["address"], tuple(log["topics"]), log["data"]) for log in call["logs"]]
+
+
+async def _measure(
+    rpc: RpcClient,
+    tx: TxInput,
+    action: dict[str, str],
+    first: dict[str, Any],
+    decoded: Decoded,
+    tag: Any,
 ) -> tuple[Simulation, Evidence]:
     owner = tx.sender.lower()
-    action = {
-        "from": owner,
-        "to": tx.to.lower(),
-        "input": tx.data,
-        "value": hex(tx.wei),
-        "gas": hex(TX_GAS),
-    }
-    (first,) = await _simulate(rpc, [action], tag)
-    if first["status"] != "0x1":
-        result = Simulation(status="fails", revert_reason=revert_text(first))
-        return result, _evidence(tx, tag, {"result": first})
     seen = read_logs(first["logs"], owner)
     named = [f.asset for f in decoded.outflows if f.asset] + [i.token for i in decoded.intents]
     extra = [*named, *([tx.to.lower()] if tx.data != "0x" else [])]
@@ -378,7 +419,7 @@ async def _run(
         results = await _simulate(rpc, [*reads, action, *reads, *meta], tag)
         size = len(probes)
         outcome = results[size]
-        if outcome["status"] != "0x1":
+        if outcome["status"] != "0x1" or _events(outcome) != _events(first):
             raise ValueError("the transaction did not repeat its first result")
         before = [_values(r, p[0]) for r, p in zip(results[:size], probes, strict=True)]
         after = [
@@ -458,10 +499,24 @@ def _changes(
             asset=token,
             symbol=symbol,
             decimals=decimals,
-            emptied=now[0] == 0 and was[0] > 0,
+            emptied=was[0] > 0 and now[0] * 20 <= was[0],
         )
+    counts = {
+        token: (was[0], now[0])
+        for (kind, token, _), was, now in zip(probes, before, after, strict=True)
+        if kind == "count" and was is not None and now is not None
+    }
     for (token, token_id), units in list(seen.nfts.items())[:32]:
-        add(units, kind="nft", asset=token, token_id=str(token_id))
+        held, left = counts.get(token, (0, 0))
+        if units > 0 and left <= held:
+            continue  # only a log says it arrived
+        add(
+            units,
+            kind="nft",
+            asset=token,
+            token_id=str(token_id),
+            emptied=units < 0 and held > 0 and left == 0,
+        )
     return sorted(changes, key=lambda c: c.direction != "out")
 
 
@@ -475,7 +530,12 @@ def _grants(
     be read before counts as none, so it is reported rather than missed."""
     grants: list[Intent] = []
     for (kind, token, spender), was, now in zip(probes, before, after, strict=True):
-        if kind == "balance" or spender is None or now is None or now[0] <= (was or (0,))[0]:
+        if (
+            kind in ("balance", "count")
+            or spender is None
+            or now is None
+            or now[0] <= (was or (0,))[0]
+        ):
             continue
         if kind == "operator":
             grants.append(
@@ -507,6 +567,22 @@ def _grants(
 
 
 def undeclared(simulation: Simulation, decoded: Decoded) -> list[Intent]:
-    """Permissions the simulation measured that decoding did not find."""
-    known = {(i.target, i.token, i.spender) for i in decoded.intents}
-    return [g for g in simulation.grants if (g.target, g.token, g.spender) not in known]
+    """Permissions the simulation measured that decoding did not find, or that are larger
+    than decoding said: a "revoke" that leaves an allowance is a grant."""
+    allowed: dict[tuple[str, str, str], int | None] = {}
+    for intent in decoded.intents:
+        key = (intent.target, intent.token, intent.spender)
+        if intent.mode == "increase" or (intent.kind == "nft_operator" and intent.grants):
+            allowed[key] = None  # the total depends on state, which intent rules read
+        elif allowed.get(key, 0) is not None:
+            amount = int(intent.amount_raw or 0) if intent.grants else 0
+            allowed[key] = max(allowed.get(key) or 0, amount)
+
+    def declared(grant: Intent) -> bool:
+        key = (grant.target, grant.token, grant.spender)
+        if key not in allowed:
+            return False
+        most = allowed[key]
+        return most is None or (grant.amount_raw is not None and int(grant.amount_raw) <= most)
+
+    return [grant for grant in simulation.grants if not declared(grant)]

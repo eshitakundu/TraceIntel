@@ -35,6 +35,7 @@ from starlette.routing import Route
 
 from app.presign.intents import (
     ADDRESS,
+    HEX,
     Decoded,
     TxInput,
     decode_message,
@@ -99,15 +100,22 @@ class Policy:
             return False
         if self.on_warn == "allow":
             return True
-        # A payment to an address the operator named, when paying it is all that warns.
+        # Payments to addresses the operator named, when paying them is all this does. Judged
+        # on every outflow and permission, not only on the reasons that fit in the report.
         paid = {
             f"o{i}"
             for i, flow in enumerate(decoded.outflows)
             if flow.recipient and flow.recipient.lower() in self.recipients
         }
-        warnings = [r for r in report.reasons if r.severity == "warn"]
-        return bool(warnings) and all(
-            r.rule == "SENDS_ASSETS" and set(r.claim_ids) <= paid for r in warnings
+        return (
+            bool(paid)
+            and report.reasons_omitted == 0
+            and not any(i.grants for i in report.intents)
+            and all(
+                r.rule == "SENDS_ASSETS" and set(r.claim_ids) <= paid
+                for r in report.reasons
+                if r.severity != "allow"
+            )
         )
 
 
@@ -147,9 +155,15 @@ def read_transaction(params: Any, policy: Policy) -> tuple[Decoded, dict[str, An
         raise Refused("Contract creation is not checked, so it is refused.")
     if "chainId" in raw and _number(raw["chainId"], "chainId") != policy.chain_id:
         raise Refused(f"The transaction is for another chain, not {policy.chain_id}.")
-    price = max(_number(raw[f], f) if f in raw else 0 for f in ("gasPrice", "maxFeePerGas"))
-    if price * (_number(raw["gas"], "gas") if "gas" in raw else TX_GAS) > policy.max_fee:
-        raise Refused("The gas price and limit allow a fee above the operator's maximum.")
+    if "maxPriorityFeePerGas" in raw and "maxFeePerGas" not in raw:
+        raise Refused("maxPriorityFeePerGas without maxFeePerGas leaves the fee open.")
+    for name in ("nonce", "gas", "gasPrice", "maxFeePerGas", "maxPriorityFeePerGas"):
+        if name in raw:
+            _number(raw[name], name)
+    if raw.get("type", "0x2") not in ("0x0", "0x1", "0x2"):
+        raise Refused("Only transaction types 0, 1 and 2 are checked.")
+    if not _access_list(raw.get("accessList", [])):
+        raise Refused("The accessList cannot be read.", INVALID_PARAMS)
     try:
         tx = TxInput.model_validate(
             {
@@ -164,12 +178,40 @@ def read_transaction(params: Any, policy: Policy) -> tuple[Decoded, dict[str, An
     return decode_transaction_intent(tx), tx.model_dump(by_alias=True)
 
 
+def _access_list(value: Any) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(entry, dict)
+        and set(entry) == {"address", "storageKeys"}
+        and isinstance(entry["address"], str)
+        and ADDRESS.fullmatch(entry["address"])
+        and isinstance(entry["storageKeys"], list)
+        and all(isinstance(k, str) and QUANTITY.fullmatch(k) for k in entry["storageKeys"])
+        for entry in value
+    )
+
+
+def with_fee_limit(raw: dict[str, Any], report: PresignReport, policy: Policy) -> dict[str, Any]:
+    """The transaction to forward. When it sets a gas price but no gas limit, a limit is
+    written in, from the simulated use, so the wallet cannot pick one above the maximum."""
+    price = max(
+        (_number(raw[f], f) for f in ("gasPrice", "maxFeePerGas") if f in raw), default=None
+    )
+    if price is None:
+        return raw  # the wallet pays the market price
+    if "gas" not in raw:
+        used = report.simulation.gas_used if report.simulation else None
+        raw = raw | {"gas": hex(min(used * 3 // 2 + 10_000, TX_GAS) if used else TX_GAS)}
+    if price * _number(raw["gas"], "gas") > policy.max_fee:
+        raise Refused("The gas price and limit allow a fee above the operator's maximum.")
+    return raw
+
+
 def read_typed_data(params: Any) -> tuple[Decoded, dict[str, Any]]:
     owner, typed = _signer(_param(params, 0)), _param(params, 1)
     if isinstance(typed, str):
         try:
             typed = json.loads(typed, object_pairs_hook=_unique)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise Refused("The typed data is not valid JSON.", INVALID_PARAMS) from None
     if not isinstance(typed, dict):
         raise Refused("The typed data is not an object.", INVALID_PARAMS)
@@ -190,8 +232,10 @@ def read_message(params: Any, index: int) -> tuple[Decoded, dict[str, Any]]:
     _signer(_param(params, 1 - index))
     if not isinstance(message, str):
         raise Refused("The message is not a string.", INVALID_PARAMS)
-    if BARE_HEX.fullmatch(message):
-        raise Refused("The message is hex without a 0x prefix, so what is signed is unclear.")
+    if BARE_HEX.fullmatch(message) or (
+        message.strip()[:2].lower() == "0x" and not HEX.fullmatch(message)
+    ):
+        raise Refused("The message is not standard 0x-hex, so what is signed is unclear.")
     return decode_message(message), {"message": message}
 
 
@@ -255,8 +299,25 @@ class Guard:
                         ],
                     },
                 )
+            try:
+                params = self._exact(method, params, report)
+            except Refused as exc:
+                self._record(method, "refused", str(exc), report)
+                return _error(rid, exc.code, f"TraceIntel guard: {exc}")
             self._record(method, "forwarded", report.headline, report)
         return await self._forward(rid, method, params)
+
+    def _exact(self, method: str, params: Any, report: PresignReport) -> Any:
+        """The parameters as the wallet should read them, leaving it nothing to interpret."""
+        if method in ("eth_sendTransaction", "eth_signTransaction"):
+            return [with_fee_limit(params[0], report, self.policy)]
+        if method in ("personal_sign", "eth_sign"):
+            index = 0 if method == "personal_sign" else 1
+            message = params[index]
+            if not HEX.fullmatch(message):
+                message = "0x" + message.encode().hex()
+            return [message, params[1]] if index == 0 else [params[0], message]
+        return params
 
     async def _forward(self, rid: Any, method: str, params: Any) -> dict[str, Any]:
         # Rebuilt from the parsed request, so the wallet reads the values that were checked.

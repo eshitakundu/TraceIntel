@@ -77,6 +77,8 @@ class PresignReport(FrozenModel):
     function: str | None
     intents: tuple[Intent, ...]
     reasons: tuple[Reason, ...]
+    # Reasons that fired but did not fit in the list above.
+    reasons_omitted: int = 0
     claims: tuple[CitedClaim, ...]
     evidence: tuple[Evidence, ...]
     coverage_gaps: tuple[str, ...]
@@ -448,7 +450,7 @@ def change_text(change: AssetChange, chain: Chain) -> str:
     text = f"{amount(change.amount_raw, change.decimals)} " + (
         f"{label} ({where})" if label else f"of token {where}"
     )
-    return text + (" (all of it)" if change.emptied else "")
+    return text + (" (all or nearly all of it)" if change.emptied else "")
 
 
 def simulation_claim(result: Simulation, chain: Chain) -> CitedClaim:
@@ -458,6 +460,8 @@ def simulation_claim(result: Simulation, chain: Chain) -> CitedClaim:
 
     if result.status == "fails":
         text = "Simulated on the checked block, the transaction fails."
+    elif result.status == "unstable":
+        text = "Simulated on the checked block, the transaction could not be measured reliably."
     elif not result.changes:
         text = "Simulated on the checked block, the transaction changes none of your balances."
     else:
@@ -642,10 +646,19 @@ async def check(
             )
         )
         catalog.add(request_claim(reading))
+        labels = tokens | {
+            f.intent.token: TokenInfo(f.state.symbol, f.state.decimals) for f in items if f.state
+        }
         request_check = compare(
-            reading.expectation, decoded, [f.intent for f in items], request, tokens, simulation
+            reading.expectation,
+            decoded,
+            [f.intent for f in items],
+            request,
+            labels,
+            simulation,
+            chain.native_symbol,
         )
-    decision, reasons = evaluate(
+    decision, reasons, omitted = evaluate(
         decoded,
         chain.chain_id,
         items,
@@ -692,6 +705,7 @@ async def check(
         function=decoded.function,
         intents=tuple(f.intent for f in items),
         reasons=tuple(reasons),
+        reasons_omitted=omitted,
         claims=tuple(catalog.claims),
         evidence=tuple(evidence),
         coverage_gaps=tuple(dict.fromkeys(gaps)),

@@ -117,8 +117,9 @@ async def test_a_declared_grant_is_not_reported_twice() -> None:
 
 async def test_nft_loss_and_hidden_nft_approval() -> None:
     sent = event(COLLECTION, "Transfer(address,address,uint256)", OWNER, KEY, 7)
-    also = event(COLLECTION, "Transfer(address,address,uint256)", OWNER, KEY, 8)
-    report = await report_for(unknown_call(), Execution(logs=(sent, also)))
+    also = moved(TOKEN, OWNER, KEY, 1)
+    held = {COLLECTION: (1, 0), TOKEN: (1, 0)}
+    report = await report_for(unknown_call(), Execution(logs=(sent, also), balances=held))
     assert report.verdict == "block" and "DRAINS_WALLET" in rules(report)
     listed = event(COLLECTION, "Approval(address,address,uint256)", OWNER, KEY, 9)
     report = await report_for(known_call(), Execution(logs=(listed,)))

@@ -55,7 +55,7 @@ export interface BalanceChange {
 }
 
 export interface Simulation {
-  status: "ok" | "fails" | "unavailable";
+  status: "ok" | "fails" | "unstable" | "unavailable";
   revert_reason: string | null;
   insufficient_funds: boolean;
   changes: BalanceChange[];

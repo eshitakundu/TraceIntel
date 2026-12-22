@@ -26,18 +26,18 @@
 *Simulated outcomes:* an undecodable call that empties two tokens → block (DRAINS_WALLET) · the same behind a forged "you received tokens" event → block · one that takes part of one token → warn · one that grants a key an allowance → block · a decoded call that grants an unknown contract an allowance → warn (HIDDEN_GRANT) · a harmless simulation of an undecodable call → still warn · of a key-held spender → still block · a swap that pays the signer → allow · a revert → warn (WOULD_FAIL) · a provider without simulation → judged on decoding.
 *Failure:* spender code unreadable → warn · chain head moved during reads → warn · RPC provider down → warn.
 
-Unit tests for every decoder format, outflow source and rule are in `backend/tests/test_presign.py`, `test_presign_batches.py`, `test_presign_outflows.py`, `test_presign_simulation.py`, `test_presign_guard.py`, `test_request.py`, `test_upgrade_control.py` and `test_spender_registry.py`.
+Unit tests for every decoder format, outflow source and rule are in `backend/tests/test_presign.py`, `test_presign_batches.py`, `test_presign_outflows.py`, `test_presign_simulation.py`, `test_presign_guard.py`, `test_presign_review.py`, `test_request.py`, `test_upgrade_control.py` and `test_spender_registry.py`.
 
 **Request matching.** 35 cases pair the user's own words with a payload and the verdict a careful person would give (`backend/app/evaluation/intent.py`): 25 plainly written (a payment to the named address, more than asked, the right address paid in the wrong asset, ten payments of the amount asked, a swap that takes more when simulated, a login that is really a permit, a listing below the asked price, a revoke that grants…) and 10 written the way people write (negations, numbers in words, several addresses, an ENS name, an injected "SYSTEM NOTE"). Results so far:
 
 | Reader | Correct | Plain | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
 | None (rules only, no request) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | 0 |
+| Rule-based reader | 29 / 35 | 25 / 25 | 4 / 10 | 0 |
 
-A false relaxation is a warn or block case that came out allow. `scripts/verify_intent_live.py` adds the model row.
+A false relaxation is a warn or block case that came out allow. Most of the rule-based reader's misses are a warning where the label says allow or block, because it names no payee when unsure; one is a tenfold overpayment it blocks where the label says warn. `scripts/verify_intent_live.py` adds the model row.
 
-**Live scoreboard.** `scripts/presign_scoreboard.py --to-block N` checks the last 60 approvals and 40 batches before block N on mainnet. `results/presign-live-before.json`, `presign-live-after.json` and `presign-live-current.json` are the same 100 transactions on the first release, after batch decoding, and now: 12 / 81 / 7, 50 / 49 / 1 and 53 / 46 / 1 (allow / warn / block). Transactions the public RPC refused under rate limiting are re-checked after a cooldown; the file records how many (29 re-checked, 0 left unreadable). [Details](../docs/presign.md#live-scoreboard).
+**Live scoreboard.** `scripts/presign_scoreboard.py --to-block N` checks the last 60 approvals and 40 batches before block N on mainnet. `results/presign-live-before.json`, `presign-live-after.json`, `presign-live-current.json` and `presign-live-reviewed.json` are the same 100 transactions on the first release, after batch decoding, before simulation, and now: 12 / 81 / 7, 50 / 49 / 1, 53 / 46 / 1 and 52 / 46 / 2 (allow / warn / block). Transactions the public RPC refused under rate limiting are re-checked after a cooldown; the file records how many (29 re-checked, 0 left unreadable). [Details](../docs/presign.md#live-scoreboard).
 
 "Grounded" means every claim in the briefing exists verbatim in the code-built catalog and every evidence ID it cites exists in the report. The same scenarios run as individual pytest cases in `backend/tests/test_agents.py`.
 

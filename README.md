@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 1. **Decode** what the payload grants (ERC-20, Permit2 and NFT approvals; EIP-2612 and Permit2 signatures, also inside multicalls, Universal Router plans and EIP-7702 batches) and what it *sends* (transfers, ETH, swap outputs, router payments, Uniswap v4 takes, Seaport listings).
-2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Amounts come from balances, not from event logs, which any contract can forge. A clean simulation never clears a warning, because a contract can detect one.
+2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
 3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
 4. **Compare** with the user's request, when the agent passes it.
 5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; anything undecoded or unreadable → warn, never allow.
@@ -48,7 +48,7 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 | Reader | Correct | Plain requests | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
 | No request (rules alone) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | **0** |
+| Rule-based reader | 29 / 35 | 25 / 25 | 4 / 10 | **0** |
 
 The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 35 cases, with the same measures.
 
@@ -68,7 +68,7 @@ claude mcp add traceintel -- uv --directory /path/to/TraceIntel run python scrip
 | `check_signature_before_signing` | `chain`, `owner`, `typed_data` (EIP-712), optional `user_request`, `explain` |
 | `check_message_before_signing` | `message` (personal_sign / eth_sign), optional `chain`, `user_request` |
 
-All three are read-only: nothing is signed or sent. The web page at `/check` calls the same check through `POST /api/v1/presign`, on rules only. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.5 s (median) and 2 s at the 90th percentile, longer when the provider rate-limits and the client waits it out. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
+All three are read-only: nothing is signed or sent. The web page at `/check` calls the same check through `POST /api/v1/presign`, on rules only. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.7 s (median) and 2 s at the 90th percentile, longer when the provider rate-limits and the client waits it out. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
 
 <details>
 <summary>Example: an unlimited USDC approval to a private-key account</summary>
@@ -119,8 +119,8 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 ## Evidence it works
 
 - **71 offline evaluation cases in CI** (`make evaluate`): 45 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **243 tests:** 199 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
-- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 53 allow, 46 warn, 1 block (an unlimited approval to a private-key account), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
+- **283 tests:** 259 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 52 allow, 46 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
 

@@ -164,7 +164,7 @@ def facts(tx_input: TxInput, state: State | None = None, **spender: Any) -> tupl
 
 
 def rules_of(decoded: Any, items: list[Facts], ts: int | None = NOW) -> tuple[str, list[str]]:
-    verdict, reasons = evaluate(decoded, 1, items, {"p0", "p0:spender"}, ts)
+    verdict, reasons, _ = evaluate(decoded, 1, items, {"p0", "p0:spender"}, ts)
     return verdict, [r.rule for r in reasons]
 
 

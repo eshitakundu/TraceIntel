@@ -225,7 +225,9 @@ def _with_outflows(decoded: Decoded, flows: list[Outflow]) -> Decoded:
 def _decode_call(owner: str, to: str, data: str, depth: int, value: int = 0) -> Decoded:
     """One call made by `owner` to `to`, with the native value it sends."""
     decoded = _decode_data(owner, to, data, depth)
-    return _with_outflows(decoded, outflows.native(value, to, owner, KNOWN_CONTRACTS))
+    return _with_outflows(
+        decoded, outflows.native(value, to, owner, frozenset() if data == "0x" else KNOWN_CONTRACTS)
+    )
 
 
 def _decode_data(owner: str, to: str, data: str, depth: int) -> Decoded:
@@ -832,6 +834,10 @@ def decode_message(message: str) -> Decoded:
     def result(**fields: Any) -> Decoded:
         return Decoded(source="message", **fields)
 
+    # Signers accept 0X, odd digit counts and stray spaces, and sign the bytes. Read it so too.
+    if re.fullmatch(r"\s*0[xX][0-9a-fA-F]+\s*", message):
+        digits = message.strip()[2:]
+        message = "0x" + digits.zfill(len(digits) + len(digits) % 2)
     raw: bytes | None = None
     if HEX.fullmatch(message) and len(message) > 2:
         raw = bytes.fromhex(message[2:])
@@ -1003,6 +1009,11 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
         status="recognised",
         function=primary,
         intents=tuple(intents[:MAX_INTENTS]),
+        partial="Witness" in primary,
+        note="The permit carries a witness, an order for the spender to follow. TraceIntel does "
+        "not read it, so check who it pays."
+        if "Witness" in primary
+        else "",
         domain_chain_id=chain_id,
         truncated=len(intents) > MAX_INTENTS,
     )

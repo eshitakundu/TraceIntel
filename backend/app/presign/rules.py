@@ -13,12 +13,13 @@ from typing import TYPE_CHECKING, Literal
 from app.agents.catalog import short
 from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
 from app.models.base import FrozenModel
-from app.presign.intents import Decoded, Intent, Listing, unlimited
+from app.presign.intents import APPROVAL_SIGNATURES, Decoded, Intent, Listing, unlimited
+from app.presign.outflows import TRANSFERS
 from app.presign.reads import State
 
 if TYPE_CHECKING:
     from app.presign.expectation import RequestCheck
-    from app.presign.simulation import Simulation
+    from app.presign.simulation import AssetChange, Simulation
 
 Severity = Literal["allow", "warn", "block"]
 RANK: dict[Severity, int] = {"allow": 0, "warn": 1, "block": 2}
@@ -138,10 +139,12 @@ def listing_reasons(listing: Listing, price_ok: bool = False) -> list[Reason]:
 def outflow_reasons(decoded: Decoded, matched: set[int] | None = None) -> list[Reason]:
     """SENDS_ASSETS for every outflow, except those the user's request names (matched)."""
     reasons: list[Reason] = []
+    # One small fee is an interface's; many small ones are a way to take a large one.
+    small = sum(f.kind == "fee" for f in decoded.outflows) <= MAX_FEES
     for index, flow in enumerate(decoded.outflows):
         if flow.kind == "listing" or flow.recipient is None or index in (matched or set()):
             continue
-        if flow.kind == "fee":
+        if flow.kind == "fee" and small:
             reasons.append(
                 Reason(
                     rule="FEE",
@@ -215,7 +218,7 @@ def payload_reasons(
             Reason(
                 rule="UNRECOGNISED_PAYLOAD",
                 severity="warn",
-                text=f"Could not verify part of the batch: {decoded.note}",
+                text=f"Could not verify part of the payload: {decoded.note}",
                 claim_ids=("input",),
             )
         )
@@ -231,14 +234,36 @@ def payload_reasons(
     return reasons
 
 
-def explained(decoded: Decoded) -> bool:
-    """Whether decoding already accounts for assets leaving: every part of the payload was
-    decoded, and it reported a transfer to someone else."""
-    return (
-        decoded.status != "unrecognised"
-        and not decoded.partial
-        and any(f.kind not in ("fee", "listing") for f in decoded.outflows)
+# Payloads whose whole effect is what decoding says, so running one must match it exactly.
+PLAIN_CALLS = frozenset(TRANSFERS) | APPROVAL_SIGNATURES
+MAX_FEES = 2
+
+
+def is_plain(decoded: Decoded) -> bool:
+    return decoded.status != "unrecognised" and (
+        decoded.function is None or decoded.function in PLAIN_CALLS
     )
+
+
+def undeclared_losses(decoded: Decoded, simulation: "Simulation") -> "list[AssetChange]":
+    """Measured losses that decoding does not account for: an asset it did not report, more
+    of it than it reported, or a recipient it did not name."""
+    found = []
+    for loss in simulation.losses:
+        flows = [
+            f
+            for f in decoded.outflows
+            if f.kind not in ("fee", "listing", "swap_output", "position") and f.asset == loss.asset
+        ]
+        amounts = [1 if f.kind == "nft" and f.amount_raw is None else f.amount_raw for f in flows]
+        total = None if None in amounts else sum(int(a) for a in amounts if a is not None)
+        if (
+            not flows
+            or (loss.kind != "nft" and total is not None and int(loss.amount_raw) > total)
+            or not set(loss.recipients) <= {f.recipient for f in flows}
+        ):
+            found.append(loss)
+    return found
 
 
 def simulation_reasons(
@@ -261,6 +286,16 @@ def simulation_reasons(
                     else "it reverts. Signing it would cost gas and do nothing, and what it "
                     "does when it succeeds could not be measured."
                 ),
+                claim_ids=cited,
+            )
+        ]
+    if simulation.status == "unstable":
+        return [
+            Reason(
+                rule="COULD_NOT_VERIFY",
+                severity="warn",
+                text="Could not verify what this transaction does: it ran once when simulated, "
+                "but its effects could not be measured or were not the same a second time.",
                 claim_ids=cited,
             )
         ]
@@ -288,15 +323,27 @@ def simulation_reasons(
                     claim_ids=cited,
                 )
             )
-    losses = simulation.losses
-    if losses and not simulation.gains and not explained(decoded):
-        emptied = [c for c in losses if c.emptied or c.kind == "nft"]
+    losses = undeclared_losses(decoded, simulation)
+    # A swap paid out to someone else is reported as an outflow already.
+    paid_out = any(f.kind in ("swap_output", "position") for f in decoded.outflows)
+    if losses and is_plain(decoded):
+        reasons.append(
+            Reason(
+                rule="NOT_AS_DECODED",
+                severity="warn",
+                text="When simulated, this transaction takes assets, or sends them to someone, "
+                "that its calldata does not show. An honest token does not do this.",
+                claim_ids=cited,
+            )
+        )
+    elif losses and not simulation.gains and not (paid_out and decoded.status != "unrecognised"):
+        emptied = {c.asset for c in losses if c.emptied}
         if len(emptied) > 1:
             reasons.append(
                 Reason(
                     rule="DRAINS_WALLET",
                     severity="block",
-                    text=f"When simulated, this transaction takes everything you hold of "
+                    text=f"When simulated, this transaction takes all or nearly all you hold of "
                     f"{len(emptied)} assets and gives nothing back. That is what a wallet "
                     "drainer does.",
                     claim_ids=cited,
@@ -536,11 +583,12 @@ def evaluate(
     request: "RequestCheck | None" = None,
     simulation: "Simulation | None" = None,
     hidden: tuple[str, ...] = (),
-) -> tuple[Severity, list[Reason]]:
+) -> tuple[Severity, list[Reason], int]:
+    """The verdict, the reasons to show, and how many more there were."""
     reasons = payload_reasons(decoded, chain_id, request)
     reasons += simulation_reasons(decoded, simulation, hidden)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)
     # Most severe first; then keep the order the rules were written in.
     ordered = sorted(reasons, key=lambda r: -RANK[r.severity])[:MAX_REASONS]
-    return verdict(reasons), ordered
+    return verdict(reasons), ordered, len(reasons) - len(ordered)
