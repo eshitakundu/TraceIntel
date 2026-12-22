@@ -44,6 +44,14 @@ SELF_PERMIT = call(
     [TOKEN, 5 * 10**18, 1_800_000_000, 27, b"\x01" * 32, b"\x02" * 32],
 )
 UNKNOWN_CALL = "0xdeadbeef" + "00" * 32
+MSG_SENDER = "0x" + "00" * 19 + "01"
+# V3_SWAP_EXACT_IN(recipient, amountIn, amountOutMin, path, payerIsUser) paying the caller.
+V3_SWAP = encode(
+    ["address", "uint256", "uint256", "bytes", "bool"], [MSG_SENDER, 10**18, 0, b"", True]
+)
+SWEEP_TO_CALLER = encode(["address", "address", "uint256"], [TOKEN, MSG_SENDER, 0])
+# V4_SWAP(actions, params): SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL, all to the caller.
+V4_SWAP = encode(["bytes", "bytes[]"], [bytes([0x06, 0x0C, 0x0F]), [b"", b"", b""]])
 
 
 def test_approval_hidden_in_a_token_multicall_is_found() -> None:
@@ -107,7 +115,9 @@ def permit2_permit(spender: str, amount: int) -> bytes:
 
 
 def test_universal_router_permit_and_swap() -> None:
-    data = universal_router(bytes([0x0A, 0x00]), [permit2_permit(UNIVERSAL_ROUTER, 10**18), b""])
+    data = universal_router(
+        bytes([0x0A, 0x00]), [permit2_permit(UNIVERSAL_ROUTER, 10**18), V3_SWAP]
+    )
     decoded = decode(UNIVERSAL_ROUTER, data)
     assert decoded.status == "recognised" and not decoded.partial
     (intent,) = decoded.intents
@@ -119,8 +129,10 @@ def test_universal_router_permit_and_swap() -> None:
 
 
 def test_universal_router_swap_only_grants_nothing() -> None:
-    decoded = decode(UNIVERSAL_ROUTER, universal_router(bytes([0x00, 0x04]), [b"", b""]))
-    assert decoded.status == "no_approval"
+    decoded = decode(
+        UNIVERSAL_ROUTER, universal_router(bytes([0x00, 0x04]), [V3_SWAP, SWEEP_TO_CALLER])
+    )
+    assert decoded.status == "no_approval" and not decoded.outflows
 
 
 def test_universal_router_unknown_command_and_lookalike_router() -> None:
@@ -134,13 +146,15 @@ def test_universal_router_unknown_command_and_lookalike_router() -> None:
 
 def test_router_v4_commands_depend_on_the_router_version() -> None:
     # 0x10 is V4_SWAP on Universal Router 2.x but an NFT marketplace command on 1.x.
-    assert decode(UNIVERSAL_ROUTER, universal_router(bytes([0x10]), [b""])).status == "no_approval"
-    assert decode(ROUTER_1_2, universal_router(bytes([0x10]), [b""])).status == "unrecognised"
+    assert (
+        decode(UNIVERSAL_ROUTER, universal_router(bytes([0x10]), [V4_SWAP])).status == "no_approval"
+    )
+    assert decode(ROUTER_1_2, universal_router(bytes([0x10]), [V4_SWAP])).status == "unrecognised"
 
 
 def test_sub_plan_permits_are_found() -> None:
     sub = encode(["bytes", "bytes[]"], [bytes([0x0A]), [permit2_permit(KEY, 10**18)]])
-    decoded = decode(UNIVERSAL_ROUTER, universal_router(bytes([0x21, 0x10]), [sub, b""]))
+    decoded = decode(UNIVERSAL_ROUTER, universal_router(bytes([0x21, 0x10]), [sub, V4_SWAP]))
     assert decoded.status == "recognised" and not decoded.partial
     assert decoded.intents[0].spender == KEY
 

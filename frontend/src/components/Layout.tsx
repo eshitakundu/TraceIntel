@@ -32,6 +32,9 @@ export default function Layout() {
           TRACEINTEL
         </Link>
         <nav aria-label="Main navigation">
+          <NavLink to="/check" aria-label="Pre-sign check">
+            Pre-sign<span className="nav-extra"> check</span>
+          </NavLink>
           <NavLink to="/methodology">Methodology</NavLink>
           <NavLink to="/architecture">Architecture</NavLink>
           <a href="/docs">API docs</a>
@@ -43,14 +46,32 @@ export default function Layout() {
         </div>
       </main>
       <footer className="site-footer">
-        <span>TraceIntel · Evidence first</span>
-        <a
-          href="https://github.com/eshitakundu/TraceIntel"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-        </a>
+        <div className="footer-brand">
+          <strong translate="no">TraceIntel</strong>
+          <p>
+            Read-only approval forensics, and a pre-sign check for AI agents
+            that hold wallets.
+          </p>
+        </div>
+        <p className="footer-credit">
+          Designed and built by{" "}
+          <a
+            href="https://github.com/eshitakundu"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Eshita Kundu
+          </a>
+        </p>
+        <nav aria-label="Footer">
+          <a
+            href="https://github.com/eshitakundu/TraceIntel"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Source ↗
+          </a>
+        </nav>
       </footer>
     </div>
   );

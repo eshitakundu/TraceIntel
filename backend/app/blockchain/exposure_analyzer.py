@@ -74,13 +74,13 @@ def compare_permission(
     )
 
 
-def _uint(value: Any) -> str:
+def decode_uint(value: Any) -> str:
     if not isinstance(value, str) or not value.startswith("0x") or len(value) != 66:
         raise ValueError("Non-standard uint256 response")
     return str(int(value, 16))
 
 
-def _label(value: Any) -> str:
+def decode_label(value: Any) -> str:
     data = bytes.fromhex(value[2:])
     text = data.rstrip(b"\0").decode() if len(data) == 32 else str(decode(["string"], data)[0])
     if not text or len(text) > 128 or not text.isprintable():
@@ -168,7 +168,7 @@ async def analyze_exposure(
                     try:
                         raw = await rpc.call(method, params)
                         if name in ("allowance", "balance", "decimals"):
-                            parsed: Any = _uint(raw)
+                            parsed: Any = decode_uint(raw)
                             if name == "decimals":
                                 parsed = int(parsed)
                                 if parsed > 255:
@@ -178,7 +178,7 @@ async def analyze_exposure(
                                 raise ValueError("Invalid bytecode")
                             parsed = bool(bytes.fromhex(raw[2:]))
                         else:
-                            parsed = _label(raw)
+                            parsed = decode_label(raw)
                         values[name] = {"raw": raw, "value": parsed}
                     except (
                         RpcError,

@@ -17,7 +17,9 @@ from pydantic import SecretStr
 from app.agents.tools import (
     ADMIN_SELECTOR,
     ADMIN_SLOT,
+    FACET_ADDRESSES_SELECTOR,
     MIN_DELAY_SELECTOR,
+    OWNER_SELECTOR,
     SAFE_OWNERS_SELECTOR,
     SAFE_THRESHOLD_SELECTOR,
 )
@@ -29,8 +31,10 @@ from app.presign.intents import (
     ACCOUNT_EXECUTE,
     PERMIT2,
     PERMIT_TYPES,
+    SEAPORT_TYPES,
     Decoded,
     TxInput,
+    decode_message,
     decode_transaction_intent,
     selector,
 )
@@ -58,6 +62,10 @@ CONTRACT_CODE = "0x6080604052348015600f57600080fd5b50"
 PROXY_CODE = "0x363d3d373d3d3d363d7f360894a13ba1a3210667c828492db98dca3e2076cc"
 BLOCK_HASH, MOVED_HASH = "0x" + "b1" * 32, "0x" + "b2" * 32
 NOW = 1_790_000_000
+HEAD = 20_000_000
+BLOCK_SECONDS = 12
+MSG_SENDER = "0x" + "00" * 19 + "01"
+SEAPORT = "0x0000000000000068f116a894984e2db1123eb395"
 MAX = 2**256 - 1
 ETHEREUM = Chain(
     slug="ethereum",
@@ -98,6 +106,15 @@ class ChainState:
     # "spender_code": eth_getCode for SPENDER fails; "all": every call fails.
     fail: frozenset[str] = frozenset()
     block_moves: bool = False
+    # Contracts deployed at a block: before it, eth_getCode answers "0x".
+    deployed: dict[str, int] = field(default_factory=dict)
+    # owner() answers, and ERC-2535 diamonds (facetAddresses() answers).
+    owner: dict[str, str] = field(default_factory=dict)
+    diamonds: frozenset[str] = frozenset()
+
+
+def days_ago(days: float) -> int:
+    return HEAD - int(days * 86400 / BLOCK_SECONDS)
 
 
 def scripted_chain(world: ChainState) -> httpx.MockTransport:
@@ -112,17 +129,26 @@ def scripted_chain(world: ChainState) -> httpx.MockTransport:
             return error()
         result: Any
         if method == "eth_getBlockByNumber":
-            moved = params[0] != "latest" and world.block_moves
+            number = HEAD if params[0] == "latest" else int(params[0], 16)
+            moved = number == HEAD and params[0] != "latest" and world.block_moves
             result = {
-                "number": hex(20_000_000),
-                "hash": MOVED_HASH if moved else BLOCK_HASH,
-                "timestamp": hex(NOW),
+                "number": hex(number),
+                "hash": MOVED_HASH if moved else BLOCK_HASH if number == HEAD else word(number),
+                "timestamp": hex(NOW - (HEAD - number) * BLOCK_SECONDS),
             }
         elif method == "eth_getCode":
             address = params[0].lower()
             if address == SPENDER and "spender_code" in world.fail:
                 return error()
-            result = world.code.get(address, "0x" if address == KEY else CONTRACT_CODE)
+            at = params[1]
+            if (
+                isinstance(at, str)
+                and at.startswith("0x")
+                and int(at, 16) < world.deployed.get(address, 0)
+            ):
+                result = "0x"
+            else:
+                result = world.code.get(address, "0x" if address == KEY else CONTRACT_CODE)
         elif method == "eth_getStorageAt":
             slots = {IMPLEMENTATION_SLOT: world.implementation, ADMIN_SLOT: world.admin}
             result = word(slots.get(params[1], {}).get(params[0].lower()))
@@ -159,6 +185,10 @@ def scripted_chain(world: ChainState) -> httpx.MockTransport:
                 result = word(world.timelock[to])
             elif to in world.safe or to in world.timelock:
                 return error()
+            elif to in world.diamonds and data.startswith(FACET_ADDRESSES_SELECTOR):
+                result = "0x" + encode(["address[]"], [[IMPL]]).hex()
+            elif to in world.owner and data.startswith(OWNER_SELECTOR):
+                result = word(world.owner[to])
             elif to in world.admin.values():
                 result = word(KEY)  # owner() of an admin contract
             else:
@@ -190,7 +220,7 @@ def account_batch(*calls: TxInput) -> TxInput:
     return TxInput.model_validate({"from": OWNER, "to": OWNER, "data": data})
 
 
-def router_swap_with_permit(amount: int) -> TxInput:
+def router_swap_with_permit(amount: int, recipient: str = MSG_SENDER) -> TxInput:
     """Universal Router: PERMIT2_PERMIT to the router, then V3_SWAP_EXACT_IN."""
     permit = encode(
         ["((address,uint160,uint48,uint48),address,uint256)", "bytes"],
@@ -199,10 +229,84 @@ def router_swap_with_permit(amount: int) -> TxInput:
     data = (
         selector("execute(bytes,bytes[],uint256)")
         + encode(
-            ["bytes", "bytes[]", "uint256"], [bytes([0x0A, 0x00]), [permit, b""], NOW + 600]
+            ["bytes", "bytes[]", "uint256"],
+            [bytes([0x0A, 0x00]), [permit, v3_swap(recipient)], NOW + 600],
         ).hex()
     )
     return TxInput.model_validate({"from": OWNER, "to": UNIVERSAL_ROUTER, "data": data})
+
+
+def v3_swap(recipient: str = MSG_SENDER) -> bytes:
+    """V3_SWAP_EXACT_IN(recipient, amountIn, amountOutMin, path, payerIsUser)."""
+    return encode(
+        ["address", "uint256", "uint256", "bytes", "bool"], [recipient, 10**18, 0, b"", True]
+    )
+
+
+def router_swap_paying(recipient: str, bips: int) -> TxInput:
+    """A Universal Router swap, then PAY_PORTION of the output to `recipient`."""
+    portion = encode(["address", "address", "uint256"], [TOKEN, recipient, bips])
+    data = (
+        selector("execute(bytes,bytes[],uint256)")
+        + encode(
+            ["bytes", "bytes[]", "uint256"],
+            [bytes([0x00, 0x06]), [v3_swap(), portion], NOW + 600],
+        ).hex()
+    )
+    return TxInput.model_validate({"from": OWNER, "to": UNIVERSAL_ROUTER, "data": data})
+
+
+def transfer(recipient: str, amount: int) -> TxInput:
+    data = "0xa9059cbb" + recipient[2:].zfill(64) + format(amount, "064x")
+    return TxInput.model_validate({"from": OWNER, "to": TOKEN, "data": data})
+
+
+def seaport_order(proceeds: int, to_others: int = 0) -> dict[str, Any]:
+    """A Seaport listing of one NFT, paying `proceeds` wei to the signer."""
+
+    def fields(struct: str) -> list[dict[str, str]]:
+        return [
+            dict(zip(("type", "name"), f.split(), strict=True))
+            for f in SEAPORT_TYPES[struct].split(",")
+        ]
+
+    def paid(amount: int, recipient: str) -> dict[str, Any]:
+        return {
+            "itemType": 0,
+            "token": "0x" + "00" * 20,
+            "identifierOrCriteria": 0,
+            "startAmount": str(amount),
+            "endAmount": str(amount),
+            "recipient": recipient,
+        }
+
+    consideration = [paid(proceeds, OWNER)] + ([paid(to_others, KEY)] if to_others else [])
+    return {
+        "domain": {"name": "Seaport", "version": "1.6", "chainId": 1, "verifyingContract": SEAPORT},
+        "primaryType": "OrderComponents",
+        "types": {name: fields(name) for name in SEAPORT_TYPES},
+        "message": {
+            "offerer": OWNER,
+            "zone": "0x" + "00" * 20,
+            "offer": [
+                {
+                    "itemType": 2,
+                    "token": COLLECTION,
+                    "identifierOrCriteria": "7",
+                    "startAmount": "1",
+                    "endAmount": "1",
+                }
+            ],
+            "consideration": consideration,
+            "orderType": 0,
+            "startTime": NOW,
+            "endTime": NOW + 30 * 86400,
+            "zoneHash": "0x" + "00" * 32,
+            "salt": "1",
+            "conduitKey": "0x" + "00" * 32,
+            "counter": "0",
+        },
+    }
 
 
 def set_approval_for_all(operator: str, approved: bool = True) -> TxInput:
@@ -286,6 +390,7 @@ class PresignScenario:
     world: ChainState
     tx: TxInput | None = None
     typed: dict[str, Any] | None = None
+    message: str | None = None
     verdict: str = "allow"
     rule: str | None = None
     # A rule that must not fire.
@@ -406,14 +511,171 @@ PRESIGN_SCENARIOS = (
         verdict="warn",
         rule="COULD_NOT_VERIFY",
     ),
+    # Assets leaving the wallet: a non-approval is not cleared when it sends value away.
+    PresignScenario(
+        "token transfer to another address",
+        ChainState(),
+        tx=transfer(KEY, 5 * 10**18),
+        verdict="warn",
+        rule="SENDS_ASSETS",
+        absent="NOT_AN_APPROVAL",
+    ),
+    PresignScenario(
+        "plain ETH payment to another address",
+        ChainState(),
+        tx=TxInput.model_validate({"from": OWNER, "to": KEY, "value": str(10**18)}),
+        verdict="warn",
+        rule="SENDS_ASSETS",
+    ),
+    PresignScenario(
+        "router-named call sent to a contract that is not the router",
+        ChainState(),
+        tx=TxInput.model_validate(
+            {
+                "from": OWNER,
+                "to": SPENDER,
+                "data": selector("refundETH()"),
+            }
+        ),
+        verdict="warn",
+        rule="UNRECOGNISED_PAYLOAD",
+    ),
+    PresignScenario(
+        "Universal Router swap whose output goes to someone else",
+        ChainState(),
+        tx=router_swap_with_permit(10**18, recipient=KEY),
+        verdict="warn",
+        rule="SENDS_ASSETS",
+    ),
+    PresignScenario(
+        "Universal Router swap paying a 0.25% interface fee",
+        ChainState(),
+        tx=router_swap_paying(KEY, 25),
+        verdict="allow",
+        rule="FEE",
+        absent="SENDS_ASSETS",
+    ),
+    PresignScenario(
+        "Universal Router swap paying 30% of the output to someone else",
+        ChainState(),
+        tx=router_swap_paying(KEY, 3000),
+        verdict="warn",
+        rule="SENDS_ASSETS",
+    ),
+    # Who the spender is: age, ownership, how it can change.
+    PresignScenario(
+        "unlimited approval to an unknown contract deployed 2 days ago",
+        ChainState(deployed={SPENDER: days_ago(2)}),
+        tx=approve(SPENDER, MAX),
+        verdict="block",
+        rule="NEW_UNKNOWN_SPENDER",
+    ),
+    PresignScenario(
+        "approval of the whole balance to a contract deployed 2 days ago",
+        ChainState(deployed={SPENDER: days_ago(2)}),
+        tx=approve(SPENDER, 5 * 10**18),
+        verdict="block",
+        rule="NEW_UNKNOWN_SPENDER",
+    ),
+    PresignScenario(
+        "small approval to a contract deployed 2 days ago",
+        ChainState(deployed={SPENDER: days_ago(2)}),
+        tx=approve(SPENDER, 10**17),
+        verdict="warn",
+        rule="NEW_SPENDER",
+        absent="NEW_UNKNOWN_SPENDER",
+    ),
+    PresignScenario(
+        "unlimited approval to an unknown contract a year old",
+        ChainState(deployed={SPENDER: days_ago(365)}),
+        tx=approve(SPENDER, MAX),
+        verdict="warn",
+        rule="UNLIMITED_AMOUNT",
+        absent="NEW_UNKNOWN_SPENDER",
+    ),
+    PresignScenario(
+        "unlimited approval to a recognised router",
+        ChainState(),
+        tx=approve(UNISWAP_V3_ROUTER, MAX),
+        verdict="allow",
+        rule="UNLIMITED_AMOUNT",
+    ),
+    PresignScenario(
+        "unknown contract that cannot be upgraded but one key owns",
+        ChainState(owner={SPENDER: KEY}),
+        tx=approve(SPENDER, 10**18),
+        verdict="warn",
+        rule="OWNED_BY_KEY",
+    ),
+    PresignScenario(
+        "unlimited approval to an ERC-2535 diamond one key owns",
+        ChainState(diamonds=frozenset({SPENDER}), owner={SPENDER: KEY}),
+        tx=approve(SPENDER, MAX),
+        verdict="block",
+        rule="UNLIMITED_TO_SINGLE_KEY_PROXY",
+    ),
+    PresignScenario(
+        "unlimited approval to a UUPS proxy whose owner() is one key",
+        ChainState(
+            code={SPENDER: PROXY_CODE}, implementation={SPENDER: IMPL}, owner={SPENDER: KEY}
+        ),
+        tx=approve(SPENDER, MAX),
+        verdict="block",
+        rule="UNLIMITED_TO_SINGLE_KEY_PROXY",
+    ),
+    # Signatures that move assets without an approval.
+    PresignScenario(
+        "Seaport listing that pays the seller nothing",
+        ChainState(),
+        typed=seaport_order(0),
+        verdict="block",
+        rule="LISTING_FOR_NOTHING",
+    ),
+    PresignScenario(
+        "Seaport listing where most of the price goes to someone else",
+        ChainState(),
+        typed=seaport_order(10**15, to_others=10**18),
+        verdict="block",
+        rule="LISTING_PAYS_OTHERS",
+    ),
+    PresignScenario(
+        "Seaport listing at a price paid to the seller",
+        ChainState(),
+        typed=seaport_order(10**18, to_others=25 * 10**15),
+        verdict="warn",
+        rule="LISTING",
+    ),
+    PresignScenario(
+        "eth_sign of a bare 32-byte hash",
+        ChainState(),
+        message="0x" + "ab" * 32,
+        verdict="block",
+        rule="BLIND_SIGNATURE",
+    ),
+    PresignScenario(
+        "Sign-In with Ethereum login message",
+        ChainState(),
+        message="app.example wants you to sign in with your Ethereum account:\n" + OWNER,
+        verdict="allow",
+        rule="NOT_AN_APPROVAL",
+    ),
 )
 
 
 def decode(scenario: PresignScenario) -> tuple[Decoded, dict[str, Any]]:
+    if scenario.message is not None:
+        return decode_message(scenario.message), {"message": scenario.message}
     if scenario.tx is not None:
         return decode_transaction_intent(scenario.tx), scenario.tx.model_dump(by_alias=True)
     assert scenario.typed is not None
     return decode_signature(scenario.typed, OWNER), scenario.typed
+
+
+OFFLINE = Settings(
+    llm_provider="openrouter",
+    openrouter_api_key=SecretStr(""),
+    nvidia_api_key=SecretStr(""),
+)
 
 
 async def run_check(
@@ -422,7 +684,11 @@ async def run_check(
     payload: dict[str, Any],
     explain: bool = False,
     llm: Any = None,
+    request: str | None = None,
+    settings: Settings | None = None,
 ) -> PresignReport:
+    """The real check against a scripted chain. Offline (no model key) unless settings
+    are given."""
     async with httpx.AsyncClient(transport=scripted_chain(world)) as client:
         rpc = RpcClient(client, "https://scenario.invalid")
         return await check(
@@ -432,11 +698,8 @@ async def run_check(
             payload,
             explain=explain,
             llm=llm,
-            settings=Settings(
-                llm_provider="openrouter",
-                openrouter_api_key=SecretStr(""),
-                nvidia_api_key=SecretStr(""),
-            ),
+            settings=settings or OFFLINE,
+            request=request,
         )
 
 

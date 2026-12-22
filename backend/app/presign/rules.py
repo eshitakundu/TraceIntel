@@ -7,13 +7,17 @@ fire as "could not verify", they never let a payload through.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Literal
 
 from app.agents.catalog import short
-from app.agents.tools import NFT_MARKETPLACES
+from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
 from app.models.base import FrozenModel
-from app.presign.intents import Decoded, Intent, unlimited
+from app.presign.intents import Decoded, Intent, Listing, unlimited
 from app.presign.reads import State
+
+if TYPE_CHECKING:
+    from app.presign.expectation import RequestCheck
 
 Severity = Literal["allow", "warn", "block"]
 RANK: dict[Severity, int] = {"allow": 0, "warn": 1, "block": 2}
@@ -36,8 +40,7 @@ class Facts:
     pid: str
     intent: Intent
     state: State | None = None
-    # Facts reported by the spender tools: kind, proxy, control, known.
-    spender: dict[str, Any] = field(default_factory=dict)
+    spender: SpenderFacts = field(default_factory=lambda: SpenderFacts())
     failed_tools: list[str] = field(default_factory=list)
 
     @property
@@ -57,14 +60,122 @@ class Facts:
         amount = self.effective_amount
         return None if amount is None else unlimited(amount)
 
+    @property
+    def covers_balance(self) -> bool:
+        """Whether the grant reaches everything the owner holds of the token now."""
+        if self.effective_unlimited:
+            return True
+        amount, state = self.effective_amount, self.state
+        return bool(state and state.balance and amount is not None and amount >= state.balance)
+
 
 def verdict(reasons: list[Reason]) -> Severity:
     return max((r.severity for r in reasons), key=RANK.__getitem__, default="allow")
 
 
-def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
+def _date(timestamp: int) -> str:
+    try:
+        return datetime.fromtimestamp(timestamp, UTC).strftime("%Y-%m-%d")
+    except (OverflowError, OSError, ValueError):
+        return "never"
+
+
+def listing_reasons(listing: Listing, price_ok: bool = False) -> list[Reason]:
+    """A Seaport order is a sale: rules check the signer is paid, and paid more than others."""
+    paid = {(i.token, i.item_type) for i in listing.proceeds if int(i.amount_raw) > 0}
+    if not paid:
+        return [
+            Reason(
+                rule="LISTING_FOR_NOTHING",
+                severity="block",
+                text="This order gives your items away: nothing in it pays you. Anyone could "
+                "fill it and take them for free. This is a common NFT phishing signature.",
+                claim_ids=("listing",),
+            )
+        ]
+    for token, item_type in paid:
+        mine = sum(
+            int(i.amount_raw)
+            for i in listing.proceeds
+            if (i.token, i.item_type) == (token, item_type)
+        )
+        theirs = sum(
+            int(i.amount_raw)
+            for _, i in listing.to_others
+            if (i.token, i.item_type) == (token, item_type)
+        )
+        if theirs > mine:
+            return [
+                Reason(
+                    rule="LISTING_PAYS_OTHERS",
+                    severity="block",
+                    text="Most of what a buyer pays under this order goes to other addresses, "
+                    "not to you. Fees and royalties are normally a small share.",
+                    claim_ids=("listing",),
+                )
+            ]
+    if price_ok:
+        return [
+            Reason(
+                rule="LISTING",
+                severity="allow",
+                text="Signing this lists your items at no less than the price in your request.",
+                claim_ids=("listing", "request"),
+            )
+        ]
+    return [
+        Reason(
+            rule="LISTING",
+            severity="warn",
+            text="Signing this lists your items for sale at a fixed price; anyone can buy "
+            f"them at that price until {_date(listing.end_time)}. Confirm the price.",
+            claim_ids=("listing",),
+        )
+    ]
+
+
+def outflow_reasons(decoded: Decoded, matched: set[int] | None = None) -> list[Reason]:
+    """SENDS_ASSETS for every outflow, except those the user's request names (matched)."""
     reasons: list[Reason] = []
-    if decoded.status == "unrecognised":
+    for index, flow in enumerate(decoded.outflows):
+        if flow.kind == "listing" or flow.recipient is None or index in (matched or set()):
+            continue
+        if flow.kind == "fee":
+            reasons.append(
+                Reason(
+                    rule="FEE",
+                    severity="allow",
+                    text=f"Pays a fee of at most 1% to {short(flow.recipient)}.",
+                    claim_ids=(f"o{index}",),
+                )
+            )
+            continue
+        reasons.append(
+            Reason(
+                rule="SENDS_ASSETS",
+                severity="warn",
+                text=f"Sends assets to {short(flow.recipient)}, which is not the signer. "
+                "TraceIntel cannot know who you meant to pay: confirm this address.",
+                claim_ids=(f"o{index}",),
+            )
+        )
+    return reasons
+
+
+def payload_reasons(
+    decoded: Decoded, chain_id: int, request: "RequestCheck | None" = None
+) -> list[Reason]:
+    reasons: list[Reason] = []
+    if decoded.blind:
+        reasons.append(
+            Reason(
+                rule="BLIND_SIGNATURE",
+                severity="block",
+                text=f"Do not sign: {decoded.note}",
+                claim_ids=("input",),
+            )
+        )
+    elif decoded.status == "unrecognised":
         reasons.append(
             Reason(
                 rule="UNRECOGNISED_PAYLOAD",
@@ -73,7 +184,7 @@ def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
                 claim_ids=("input",),
             )
         )
-    elif decoded.status == "no_approval":
+    elif decoded.status == "no_approval" and not any(f.kind != "fee" for f in decoded.outflows):
         reasons.append(
             Reason(
                 rule="NOT_AN_APPROVAL",
@@ -94,6 +205,11 @@ def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
                 claim_ids=("input",),
             )
         )
+    if decoded.listing is not None:
+        reasons += listing_reasons(decoded.listing, bool(request and request.listing_price_ok))
+    reasons += outflow_reasons(decoded, request.relaxed_outflows if request else None)
+    if request is not None:
+        reasons += request.reasons
     if decoded.partial:
         reasons.append(
             Reason(
@@ -108,7 +224,7 @@ def payload_reasons(decoded: Decoded, chain_id: int) -> list[Reason]:
             Reason(
                 rule="COULD_NOT_VERIFY",
                 severity="warn",
-                text="Could not verify: the payload grants more permissions than are checked.",
+                text="Could not verify: the payload grants or sends more than is checked.",
                 claim_ids=("input",),
             )
         )
@@ -171,21 +287,50 @@ def intent_reasons(facts: Facts, claims: set[str], block_timestamp: int | None) 
             )
         )
 
-    kind = facts.spender.get("kind")
-    known = facts.spender.get("known")
-    proxy = bool(facts.spender.get("proxy"))
-    control = facts.spender.get("control")
+    profile = facts.spender
+    kind = profile.get("kind")
+    known = profile.get("known")
+    proxy = bool(profile.get("proxy"))
+    control = profile.get("control")
     wide = facts.effective_unlimited
+    unknown_contract = kind == "contract" and not known
     if kind in ("eoa", "delegated"):
         reasons.append(
             reason(
                 "SPENDER_IS_KEY",
                 "block",
-                f"Spender {spender} is controlled by a private key, not fixed contract code: "
-                "whoever holds that key could move the tokens at any time.",
+                f"Spender {spender} is a private-key account, not a contract: whoever holds "
+                "the key could move the tokens at any time.",
                 "spender",
             )
         )
+    if unknown_contract and profile.get("age") == "new":
+        days = profile.get("age_days")
+        age = f"{days:g} days ago" if days is not None else "recently"
+        if facts.covers_balance or intent.kind == "nft_operator":
+            reasons.append(
+                reason(
+                    "NEW_UNKNOWN_SPENDER",
+                    "block",
+                    f"Spender {spender} is a contract deployed {age} that TraceIntel does not "
+                    "recognise, and this grant covers everything you hold of the token. "
+                    "Wallet drainers use freshly deployed contracts like this.",
+                    "age",
+                    "known",
+                    "reach",
+                )
+            )
+        else:
+            reasons.append(
+                reason(
+                    "NEW_SPENDER",
+                    "warn",
+                    f"Spender {spender} is a contract deployed {age} that TraceIntel does not "
+                    "recognise.",
+                    "age",
+                    "known",
+                )
+            )
     if (
         intent.kind == "nft_operator"
         and kind is not None
@@ -223,6 +368,26 @@ def intent_reasons(facts: Facts, claims: set[str], block_timestamp: int | None) 
                 "spender",
             )
         )
+    if unknown_contract and not proxy and profile.get("owner_control") == "single_key":
+        reasons.append(
+            reason(
+                "OWNED_BY_KEY",
+                "warn",
+                f"Spender {spender} cannot be upgraded, but one key owns it, and owner-only "
+                "code may be able to move what you approve.",
+                "owner",
+            )
+        )
+    if unknown_contract and not proxy and profile.get("delegatecall"):
+        reasons.append(
+            reason(
+                "MAY_RUN_OTHER_CODE",
+                "warn",
+                f"Spender {spender} can DELEGATECALL, so its behaviour may come from code "
+                "TraceIntel did not inspect.",
+                "spender",
+            )
+        )
     if intent.kind != "nft_operator" and kind is not None and not known:
         reasons.append(
             reason(
@@ -234,11 +399,19 @@ def intent_reasons(facts: Facts, claims: set[str], block_timestamp: int | None) 
             )
         )
     if intent.kind != "nft_operator" and wide:
+        # Unlimited approvals to published protocol contracts are how most apps work; the
+        # advice stays, but it is not a warning. To anyone else it is.
         reasons.append(
             reason(
                 "UNLIMITED_AMOUNT",
-                "warn",
-                f"The grant to {spender} is unlimited. A finite amount covers a single trade.",
+                "allow" if known else "warn",
+                (
+                    f"The grant to {spender} is unlimited, but {spender} is a published "
+                    "protocol contract, so that alone is not a warning. A finite amount "
+                    "still caps what a future bug could take."
+                )
+                if known
+                else f"The grant to {spender} is unlimited. A finite amount covers a single trade.",
                 "reach",
                 "known",
             )
@@ -265,8 +438,9 @@ def evaluate(
     items: list[Facts],
     claims: set[str],
     block_timestamp: int | None,
+    request: "RequestCheck | None" = None,
 ) -> tuple[Severity, list[Reason]]:
-    reasons = payload_reasons(decoded, chain_id)
+    reasons = payload_reasons(decoded, chain_id, request)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)
     # Most severe first; then keep the order the rules were written in.

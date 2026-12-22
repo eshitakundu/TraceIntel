@@ -67,31 +67,36 @@ export function ExposureMetrics({ report }: { report: Report }) {
   const unknown = permissions.filter(
     (p) => p.permission_active === null,
   ).length;
+  const indicators = report.risk.signals.filter((s) => s.score > 0).length;
   const checked = report.coverage.filter(
     (c) => c.status === "available",
   ).length;
   return (
     <div className="intelligence-metrics">
       <article className={"metric-card historical " + report.risk.level}>
-        <span className="label">THEN / HISTORICAL TRANSACTION RISK</span>
+        <span className="label">THEN / RISK WHEN SIGNED</span>
         <div className="metric-value">
-          {report.risk.score}
-          <small>/100</small>
+          {indicators}
+          <small>{indicators === 1 ? "indicator" : "indicators"}</small>
           <span className={"badge " + report.risk.level}>
             {report.risk.level}
           </span>
         </div>
-        <span className="meter" aria-hidden="true">
-          <i style={meter(report.risk.score / 100)} />
-        </span>
-        <p>Indicators in the original transaction. Not a safety rating.</p>
+        <p>
+          Indicators in the original transaction; the level is the most severe
+          one. Not a safety rating.
+        </p>
       </article>
       <article className="metric-card current">
-        <span className="label">NOW / CURRENT APPROVAL EXPOSURE</span>
+        <span className="label">NOW / WHAT IT CAN STILL SPEND</span>
         <div className="metric-value">
           {report.exposure ? active : "—"}
           <small>
-            {report.exposure ? "active permissions" : "Not checked"}
+            {report.exposure
+              ? active === 1
+                ? "permission still active"
+                : "permissions still active"
+              : "Not checked"}
           </small>
         </div>
         <span className="meter" aria-hidden="true">
@@ -115,10 +120,10 @@ export function ExposureMetrics({ report }: { report: Report }) {
         )}
       </article>
       <article className="metric-card">
-        <span className="label">EVIDENCE COVERAGE</span>
+        <span className="label">EVIDENCE</span>
         <div className="metric-value">
           {checked}
-          <small>/{report.coverage.length} checks available</small>
+          <small>of {report.coverage.length} data sources read</small>
         </div>
         <span className="meter" aria-hidden="true">
           <i
@@ -127,7 +132,10 @@ export function ExposureMetrics({ report }: { report: Report }) {
             )}
           />
         </span>
-        <p>Gaps are listed in the report.</p>
+        <p>
+          The rest are optional sources (explorer, traces) or not offered by
+          this chain. Each gap is listed below.
+        </p>
       </article>
     </div>
   );
@@ -176,9 +184,10 @@ export default function ExposurePanel({ report }: { report: Report }) {
       </div>
       <p className="snapshot-note">
         {exposure
-          ? "Snapshot checked " + new Date(exposure.checked_at).toLocaleString()
-          : "This older report has no current-state snapshot."}{" "}
-        · Saved evidence, not continuous monitoring.
+          ? "Checked " +
+            new Date(exposure.checked_at).toLocaleString() +
+            ". A snapshot: it does not update by itself."
+          : "This older report has no current-state snapshot."}
       </p>
       {message && <p role="status">{message}</p>}
       {!all.length ? (
@@ -296,7 +305,7 @@ function PermissionCard({
           </strong>
           <small>
             {h.unlimited
-              ? "Unlimited allowance sentinel"
+              ? "No spending cap"
               : c.decimals === null
                 ? "Raw token units"
                 : "Token units using current reported decimals"}

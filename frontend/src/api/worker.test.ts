@@ -48,3 +48,28 @@ it("rejects a body that exceeds the API limit", async () => {
   );
   expect(response.status).toBe(413);
 });
+it("allows pre-sign payloads up to their own larger limit", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response("{}"));
+  vi.stubGlobal("fetch", fetch);
+  const env = {
+    ASSETS: assets,
+    API_ORIGIN: "https://api.test",
+    API_PROXY_TOKEN: "configured-secret",
+  };
+  const ok = await worker.fetch(
+    new Request("https://site.test/api/v1/presign", {
+      method: "POST",
+      body: "x".repeat(20_000),
+    }),
+    env,
+  );
+  expect(ok.status).toBe(200);
+  const tooBig = await worker.fetch(
+    new Request("https://site.test/api/v1/presign", {
+      method: "POST",
+      body: "x".repeat(65_537),
+    }),
+    env,
+  );
+  expect(tooBig.status).toBe(413);
+});

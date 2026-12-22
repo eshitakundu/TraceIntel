@@ -65,7 +65,7 @@ body {
   margin: 0;
   min-height: 100vh;
 }
-body:has(.recruiter-hero) {
+body:has(.home-hero) {
   --bg: #e9edef;
   --ink: #131519;
   --ink-2: #3f4852;
@@ -85,71 +85,71 @@ body:has(.recruiter-hero) {
   background: var(--bg);
   color: var(--ink);
 }
-body:has(.recruiter-hero) .ambient {
+body:has(.home-hero) .ambient {
   display: none;
 }
-body:has(.recruiter-hero) .site-header {
+body:has(.home-hero) .site-header {
   border-color: var(--line-2);
   background: rgb(233 237 239 / 0.94);
   box-shadow: none;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-body:has(.recruiter-hero) .brand-key {
+body:has(.home-hero) .brand-key {
   color: #17191d;
   border-color: #c6cdd2;
   background: #f8faf9;
   box-shadow: none;
 }
-body:has(.recruiter-hero) .site-header nav a:hover,
-body:has(.recruiter-hero) .site-header nav a.active {
+body:has(.home-hero) .site-header nav a:hover,
+body:has(.home-hero) .site-header nav a.active {
   background: rgb(23 25 29 / 0.08);
 }
-body:has(.recruiter-hero) .site-footer {
+body:has(.home-hero) .site-footer {
   border-color: var(--line-2);
 }
-body:has(.recruiter-hero) a:hover {
+body:has(.home-hero) a:hover {
   color: #2938d8;
 }
-body:has(.recruiter-hero) .brand:hover {
+body:has(.home-hero) .brand:hover {
   color: var(--ink);
 }
-body:has(.recruiter-hero) :where(button:not(.sample), .button) {
+body:has(.home-hero) :where(button:not(.sample), .button) {
   color: #fff;
   border-color: #17191d;
   border-radius: 0;
   background: #17191d;
   box-shadow: none;
 }
-body:has(.recruiter-hero)
+body:has(.home-hero)
   :where(button:not(.sample), .button):hover:not(:disabled) {
   color: #fff;
   background: #2938d8;
   box-shadow: none;
 }
-body:has(.recruiter-hero) :where(button:not(.sample)):disabled {
+body:has(.home-hero) :where(button:not(.sample)):disabled {
   color: var(--ink-3);
   border-color: var(--line-2);
   background: rgb(23 25 29 / 0.06);
 }
-body:has(.recruiter-hero) .panel {
+body:has(.home-hero) .panel {
   border-radius: 0;
   background: #f3f5f5;
   box-shadow: none;
 }
-body:has(.recruiter-hero) input,
-body:has(.recruiter-hero) select {
+body:has(.home-hero) input,
+body:has(.home-hero) select {
   color: var(--ink);
   border-radius: 0;
   background: #fff;
   box-shadow: none;
 }
-body:has(.recruiter-hero) input:focus,
-body:has(.recruiter-hero) select:focus {
+body:has(.home-hero) input:focus,
+body:has(.home-hero) select:focus {
   border-color: #2938d8;
   box-shadow: 0 0 0 3px rgb(41 56 216 / 0.12);
 }
-body:has(.recruiter-hero) .keycap {
+body:has(.home-hero) .keycap {
   color: var(--ink);
   border-color: var(--line-2);
   border-radius: 0;
@@ -158,10 +158,10 @@ body:has(.recruiter-hero) .keycap {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-body:has(.recruiter-hero) .keycap::before {
+body:has(.home-hero) .keycap::before {
   display: none;
 }
-body:has(.recruiter-hero) .badge {
+body:has(.home-hero) .badge {
   border-radius: 0;
   background: transparent;
 }

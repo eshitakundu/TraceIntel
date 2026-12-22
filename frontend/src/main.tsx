@@ -9,6 +9,8 @@ import "./styles.css";
 import "./landing.css";
 import "./pages.css";
 import "./report.css";
+import "./finish.css";
+import "./presign.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

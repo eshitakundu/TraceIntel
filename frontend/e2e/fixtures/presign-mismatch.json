@@ -1,0 +1,104 @@
+{
+  "verdict": "block",
+  "headline": "BLOCK: Your request names 0x1111\u20261111, but this payload sends assets to 0x0000\u2026beef.",
+  "chain": "ethereum",
+  "source": "transaction",
+  "function": "transfer(address,uint256)",
+  "intents": [],
+  "reasons": [
+    {
+      "rule": "REQUEST_OTHER_RECIPIENT",
+      "severity": "block",
+      "text": "Your request names 0x1111\u20261111, but this payload sends assets to 0x0000\u2026beef.",
+      "permission_id": null,
+      "claim_ids": ["request"]
+    },
+    {
+      "rule": "SENDS_ASSETS",
+      "severity": "warn",
+      "text": "Sends assets to 0x0000\u2026beef, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "permission_id": null,
+      "claim_ids": ["o0"]
+    }
+  ],
+  "claims": [
+    {
+      "id": "input",
+      "text": "The payload calls transfer(address,uint256).",
+      "evidence_ids": ["input"]
+    },
+    {
+      "id": "o0",
+      "text": "transfer would send 50000000 base units of token 0xa0b8\u2026eb48 to 0x0000\u2026beef, which is not the signer.",
+      "evidence_ids": ["input"]
+    },
+    {
+      "id": "request",
+      "text": "Your request was read as: send 50 USDC to 0x1111\u20261111 (read by the baseline).",
+      "evidence_ids": ["request"]
+    },
+    {
+      "id": "v0",
+      "text": "Your request names 0x1111\u20261111, but this payload sends assets to 0x0000\u2026beef.",
+      "evidence_ids": ["request"]
+    },
+    {
+      "id": "v1",
+      "text": "Sends assets to 0x0000\u2026beef, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "evidence_ids": ["input"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "input",
+      "source": "transaction",
+      "description": "The unsigned payload as submitted",
+      "data": {
+        "from": "0x1234567890abcdef1234567890abcdef12345678",
+        "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "data": "0xa9059cbb00000000000000000000000000000000000000000000000000000000deadbeef0000000000000000000000000000000000000000000000000000000002faf080",
+        "value": "0"
+      }
+    },
+    {
+      "id": "request",
+      "source": "user request",
+      "description": "The user's request as passed by the agent, and how it was read",
+      "data": {
+        "request": "send 50 USDC to 0x1111111111111111111111111111111111111111",
+        "reading": {
+          "author": "baseline",
+          "model": null,
+          "expectation": {
+            "action": "send",
+            "recipients": ["0x1111111111111111111111111111111111111111"],
+            "avoid": [],
+            "amount": "50",
+            "asset": "USDC",
+            "min_price": null
+          },
+          "reason": "No model configured. Read with rules."
+        }
+      }
+    }
+  ],
+  "coverage_gaps": [],
+  "block": null,
+  "checks": [],
+  "explanation": null,
+  "request": {
+    "author": "baseline",
+    "model": null,
+    "expectation": {
+      "action": "send",
+      "recipients": ["0x1111111111111111111111111111111111111111"],
+      "avoid": [],
+      "amount": "50",
+      "asset": "USDC",
+      "min_price": null
+    },
+    "reason": "No model configured. Read with rules."
+  },
+  "duration_ms": 2,
+  "note": "Read-only check. Nothing was signed or sent."
+}

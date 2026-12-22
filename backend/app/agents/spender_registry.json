@@ -5,6 +5,7 @@
     {"address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d", "name": "Uniswap V2 Router 02", "source": "https://developers.uniswap.org/docs/protocols/v2/deployments"},
     {"address": "0xe592427a0aece92de3edee1f18e0157c05861564", "name": "Uniswap V3 SwapRouter", "source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-ethereum-deployments"},
     {"address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45", "name": "Uniswap V3 SwapRouter02", "source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-ethereum-deployments"},
+    {"address": "0xc36442b4a4522e871399cd717abdd847ab11fe88", "name": "Uniswap V3 NonfungiblePositionManager", "source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-ethereum-deployments"},
     {"address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af", "name": "Uniswap Universal Router (v4)", "source": "https://developers.uniswap.org/contracts/v4/deployments"},
     {"address": "0x4c82d1fbfe28c977cbb58d8c7ff8fcf9f70a2cca", "name": "Uniswap Universal Router 2.1.1", "source": "https://developers.uniswap.org/contracts/v4/deployments"},
     {"address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85", "name": "Uniswap Universal Router 2.1.2", "source": "https://developers.uniswap.org/contracts/v4/deployments"},

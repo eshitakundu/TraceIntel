@@ -4,6 +4,10 @@ interface Env {
   API_PROXY_TOKEN?: string;
 }
 
+// Matches the API's per-route body limits: pre-sign payloads carry calldata or typed data.
+const BODY_LIMITS: Record<string, number> = { "/api/v1/presign": 65_536 };
+const DEFAULT_BODY_LIMIT = 4096;
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -44,12 +48,13 @@ export default {
         const reader = request.body?.getReader();
         const chunks: Uint8Array[] = [];
         let size = 0;
+        const limit = BODY_LIMITS[url.pathname] ?? DEFAULT_BODY_LIMIT;
         if (reader) {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > 4096) {
+            if (size > limit) {
               await reader.cancel();
               return Response.json(
                 { detail: "Request too large." },

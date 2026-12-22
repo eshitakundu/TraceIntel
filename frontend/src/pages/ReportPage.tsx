@@ -14,9 +14,12 @@ import {
   Approvals,
   AssetMovements,
   Contracts,
+  CoverageSection,
   RawEvidence,
   RiskEvidence,
 } from "../components/ReportSections";
+import { revealEvidence } from "../components/revealEvidence";
+import { formatUnits } from "../api/format";
 
 const sections = [
   "exposure",
@@ -31,10 +34,14 @@ const sections = [
 ] as const;
 const sectionNames: Record<string, string> = {
   exposure: "Then → Now",
-  interpretation: "Agent trace",
-  risk: "Historical risk",
-  coverage: "Evidence coverage",
-  evidence: "Technical evidence",
+  interpretation: "How it was checked",
+  overview: "What happened",
+  movements: "Movements",
+  approvals: "Approvals",
+  contracts: "Contracts",
+  risk: "Risk when signed",
+  coverage: "Coverage",
+  evidence: "Raw evidence",
 };
 export default function ReportPage() {
   const { id = "" } = useParams();
@@ -65,6 +72,17 @@ export default function ReportPage() {
       });
     return () => controller.abort();
   }, [id, savedReport, state]);
+  // A shared link to one evidence record opens it, even inside a collapsed list.
+  useEffect(() => {
+    if (!report || !location.hash.startsWith("#evidence-")) return;
+    const evidenceId = decodeURIComponent(
+      location.hash.slice("#evidence-".length),
+    );
+    revealEvidence(evidenceId);
+    document
+      .getElementById("evidence-" + evidenceId)
+      ?.scrollIntoView({ block: "start" });
+  }, [report]);
   if (!savedReport && state !== "connected")
     return (
       <section className="document trace-light-page live-analysis">
@@ -86,13 +104,11 @@ export default function ReportPage() {
       </section>
     );
   const tx = report.decoded.transaction;
+  const native = report.chain === "monad" ? "MON" : "ETH";
   const coverage = [
     ...report.coverage,
     ...(report.interpretation.investigation?.coverage ?? []),
   ];
-  const gaps = coverage.filter(
-    (item) => item.status === "partial" || item.status === "unavailable",
-  );
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(location.href);
@@ -124,17 +140,15 @@ export default function ReportPage() {
       <div className="report-topline">
         <Link to="/">← New analysis</Link>
         <span className="label">
-          {savedReport ? "RECORDED REPORT · OFFLINE SAFE" : "SAVED REPORT"}
+          {savedReport ? "Recorded example" : "Saved report"}
         </span>
       </div>
       <section className="report-header">
         <div>
-          <div className="eyebrow">
-            {report.chain.toUpperCase()} / TRANSACTION REPORT
-          </div>
-          <h1>Transaction intelligence.</h1>
+          <div className="eyebrow">{report.chain.toUpperCase()}</div>
+          <h1>Transaction report.</h1>
           <p className="report-subtitle">
-            What changed then. What remains now.
+            What it allowed then, and what it still allows now.
           </p>
           <code className="hash">{report.transaction_hash}</code>
           <div className="report-meta">
@@ -162,11 +176,11 @@ export default function ReportPage() {
           Open in explorer ↗
         </a>
         <button className="secondary" onClick={() => void copyLink()}>
-          Copy report link
+          Copy link
         </button>
         {savedReport ? (
           <button className="secondary" onClick={downloadSavedReport}>
-            Download saved JSON
+            Download JSON ↓
           </button>
         ) : (
           <a
@@ -222,11 +236,14 @@ export default function ReportPage() {
                     ? "Unresolved selector " + tx.selector
                     : "No function selector")}
               </dd>
-              <dt>Value requested</dt>
-              <dd className="hash">{tx.value_wei} wei</dd>
-              <dt>Execution gas</dt>
-              <dd>
-                {tx.gas_used.toLocaleString()} units · {tx.gas_fee_wei} wei
+              <dt>Value sent</dt>
+              <dd className="hash" title={tx.value_wei + " wei"}>
+                {formatUnits(tx.value_wei, 18)} {native}
+              </dd>
+              <dt>Gas</dt>
+              <dd title={tx.gas_fee_wei + " wei"}>
+                {tx.gas_used.toLocaleString()} units ·{" "}
+                {formatUnits(tx.gas_fee_wei, 18)} {native} fee
               </dd>
               <dt>Nonce</dt>
               <dd>{tx.nonce}</dd>
@@ -245,33 +262,7 @@ export default function ReportPage() {
           <Approvals report={report} />
           <Contracts report={report} />
           <RiskEvidence report={report} />
-          <section className="report-section" id="coverage">
-            <h2>Completeness & limitations</h2>
-            <div className="coverage-banner">
-              <strong>
-                {gaps.length
-                  ? "Evidence coverage is incomplete"
-                  : "Configured checks completed"}
-              </strong>
-              <span>
-                {gaps.length} partial or unavailable checks. Missing information
-                never establishes safety.
-              </span>
-              <a href="#coverage">Review coverage ↓</a>
-            </div>
-
-            {coverage.map((item, index) => (
-              <div className="coverage-row" key={index}>
-                <span className={"badge " + item.status}>
-                  {item.status.replace("_", " ")}
-                </span>
-                <div>
-                  <code className="hash">{item.area}</code>
-                  <p>{item.reason}</p>
-                </div>
-              </div>
-            ))}
-          </section>
+          <CoverageSection coverage={coverage} />
           <RawEvidence report={report} />
           <p className="note">
             Created {new Date(report.created_at).toLocaleString()} · Schema{" "}

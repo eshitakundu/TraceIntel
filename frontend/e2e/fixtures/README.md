@@ -5,3 +5,5 @@
 `live-approval-report.json` is a report for the real Ethereum approval `0x9f977026…ca3d`, captured on 2026-12-16 by running the pipeline locally against a public RPC with no model, so its briefing is rule-based. The homepage card quotes it and the first example replays it offline.
 
 Browser tests use them offline so CI spends no RPC or model budget. The unavailable-state test alters a copy to exercise failure presentation. Live verification remains a separate opt-in test.
+
+`presign-mismatch.json` is the pre-sign API's answer, captured on 2026-12-22 against Ethereum mainnet with no model, for the page's "Pays someone other than you asked" example: a USDC `transfer` to one address while the request names another. The signer and both recipients are placeholder addresses.

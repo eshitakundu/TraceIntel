@@ -84,17 +84,17 @@ const presign = [
   {
     signal: "Block",
     title: "Don't sign",
-    text: "For example, the spender is a private key, or one key can upgrade it and the amount is unlimited.",
+    text: "The spender is a private key or a contract deployed days ago, an NFT is listed for nothing, or the signature is a blind hash.",
   },
   {
     signal: "Warn",
     title: "Ask the owner first",
-    text: "The spender is unknown, the amount is unlimited, or something could not be verified.",
+    text: "Assets go to an address nobody confirmed, the spender is unknown, or a read failed.",
   },
   {
     signal: "Allow",
-    title: "No approval risk found",
-    text: "It checks token permissions, not everything a transaction does.",
+    title: "Nothing found",
+    text: "A published protocol contract, or exactly what the user asked for. It decodes payloads; it doesn't simulate them.",
   },
 ];
 
@@ -120,7 +120,7 @@ export default function Home() {
   const { state, retry } = useOutletContext<ReturnType<typeof useHealth>>();
   return (
     <>
-      <section className="hero recruiter-hero">
+      <section className="hero home-hero">
         <div className="hero-meta">
           <span>Open-source approval forensics</span>
           <span role="status" className={"connection-pill " + state}>
@@ -131,14 +131,10 @@ export default function Home() {
                 : state === "waking"
                   ? "Live analysis waking…"
                   : "Recorded demo available"}
-            {state === "unavailable" && (
-              <button onClick={retry}>Retry</button>
-            )}
+            {state === "unavailable" && <button onClick={retry}>Retry</button>}
           </span>
         </div>
-        <h1>
-          What changed after you approved it?
-        </h1>
+        <h1>What changed after you approved it?</h1>
         <div className="hero-brief">
           <p>
             TraceIntel reconstructs an old token approval, compares it with live
@@ -255,17 +251,44 @@ export default function Home() {
             <span className="dim">for AI agents with wallets.</span>
           </h2>
           <p>
-            An MCP tool that checks approvals and permit signatures before they
-            are signed. Fixed rules decide, never a model.
+            An MCP server that reads a transaction or signature before an agent
+            signs it: approvals, permits, transfers, swaps, NFT listings. It
+            compares the payload with what the user asked for. Fixed rules
+            decide; a model only reads the request, and its reading must quote
+            the user&apos;s words.
           </p>
-          <a
-            className="hero-text-link"
-            href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
-            target="_blank"
-            rel="noreferrer"
-          >
-            How the pre-sign check works
-          </a>
+          <figure className="scoreboard">
+            <dl>
+              <div>
+                <dt>Allow</dt>
+                <dd>53</dd>
+              </div>
+              <div>
+                <dt>Warn</dt>
+                <dd>46</dd>
+              </div>
+              <div>
+                <dt>Block</dt>
+                <dd>1</dd>
+              </div>
+            </dl>
+            <figcaption>
+              Verdicts on 100 recent Ethereum mainnet approvals and batches
+            </figcaption>
+          </figure>
+          <div className="presign-links">
+            <Link className="button" to="/check">
+              Try the pre-sign check
+            </Link>
+            <a
+              className="hero-text-link"
+              href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              How it works
+            </a>
+          </div>
         </div>
         <ul className="risk-ledger">
           {presign.map((item, index) => (

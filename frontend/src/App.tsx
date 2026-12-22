@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import Documentation from "./pages/Documentation";
 import AnalysisProgress from "./pages/AnalysisProgress";
+import PresignCheck from "./pages/PresignCheck";
 
 const ReportPage = lazy(() => import("./pages/ReportPage"));
 const SavedAnalysisProgress = lazy(
@@ -21,6 +22,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="analysis/:id" element={<AnalysisProgress />} />
+        <Route path="check" element={<PresignCheck />} />
         <Route
           path="reports/:id"
           element={

@@ -15,7 +15,7 @@ Scores describe observed indicators, not maliciousness, loss probability, or saf
 
 Only approvals whose owner is the transaction sender are scored. Approvals owned by the contract the transaction called (which may be the sender's smart wallet, such as a Safe) or by other contracts acting mid-transaction are reported and checked, but they describe those owners' permissions, not the sender's. An ERC-721 approval grants a permission when the approved address is non-zero; the token ID is not an amount.
 
-Aggregate = min(100, sum(max(points) per distinct rule code)). Repeated logs cannot multiply a rule's contribution. Bands: 0 minimal, 1–19 low, 20–49 moderate, 50–79 high, 80–100 critical. No negative weights.
+Level = the most severe indicator that contributes points: high, moderate (a medium indicator) or low, and minimal when none does. Points are deliberately not added into a 0–100 scale: the rules are not calibrated against each other, so a sum would suggest a precision that does not exist. The API keeps `score` = min(100, sum of the highest points per rule code) for compatibility (risk model 1.2.0); the interface no longer shows it. Repeated logs cannot multiply a rule's contribution. No negative weights.
 
 Missing information never subtracts points. Completeness is reported separately and a low observed score with incomplete evidence must not be interpreted as low actual risk. Unknown verification is not labelled unverified.
 

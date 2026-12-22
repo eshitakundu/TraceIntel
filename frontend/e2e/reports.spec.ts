@@ -13,12 +13,10 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
     animations: "disabled",
     fullPage: true,
   });
-  await page
-    .getByRole("button", { name: /Still-live approval/ })
-    .click();
+  await page.getByRole("button", { name: /Still-live approval/ }).click();
   await expect(page).toHaveURL(/\/reports\//, { timeout: 110_000 });
   await expect(
-    page.getByRole("heading", { name: "Transaction intelligence." }),
+    page.getByRole("heading", { name: "Transaction report." }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Completeness & limitations" }),
@@ -36,7 +34,7 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
   const originalUrl = page.url();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Transaction intelligence." }),
+    page.getByRole("heading", { name: "Transaction report." }),
   ).toBeVisible();
   expect(page.url()).toBe(originalUrl);
   await page.screenshot({ path: "../.artifacts/report.png" });
@@ -87,7 +85,7 @@ test("@live renders approval evidence and validated NOOA interpretation", async 
   await expect(page.locator(".raw-evidence:target")).toBeVisible();
   await page.goto("/reports/" + id);
   await expect(
-    page.getByRole("heading", { name: "Transaction intelligence." }),
+    page.getByRole("heading", { name: "Transaction report." }),
   ).toBeVisible();
   await page.screenshot({ path: "../.artifacts/approval-report.png" });
   await page

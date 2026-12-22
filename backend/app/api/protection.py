@@ -6,6 +6,9 @@ from starlette.responses import JSONResponse, Response
 
 from app.config import Settings
 
+# Request body limits for public POST routes. Pre-sign payloads carry calldata or typed data.
+LIMITS = {"/api/v1/analyses": 4096, "/api/v1/presign": 65_536}
+
 
 def trusted_proxy(request: Request, settings: Settings) -> bool:
     expected = settings.proxy_token.get_secret_value()
@@ -15,7 +18,8 @@ def trusted_proxy(request: Request, settings: Settings) -> bool:
 
 class RequestProtection(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.method == "POST" and request.url.path == "/api/v1/analyses":
+        limit = LIMITS.get(request.url.path)
+        if request.method == "POST" and limit is not None:
             settings: Settings = request.app.state.settings
             if settings.environment == "production" and not trusted_proxy(request, settings):
                 return JSONResponse(
@@ -25,9 +29,10 @@ class RequestProtection(BaseHTTPMiddleware):
                 length = int(request.headers.get("content-length", "-1"))
             except ValueError:
                 length = -1
-            if length < 0 or length > 4096:
+            if length < 0 or length > limit:
                 return JSONResponse(
-                    {"detail": "A JSON body of at most 4096 bytes is required."}, status_code=413
+                    {"detail": f"A JSON body of at most {limit} bytes is required."},
+                    status_code=413,
                 )
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"

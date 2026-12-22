@@ -6,12 +6,13 @@ code with fresh evidence. A model can choose which tools run; it cannot change w
 observe or how the observation is phrased.
 """
 
+import asyncio
 import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 from app.agents.catalog import short
 from app.blockchain.contract_inspector import bytecode, delegate_of
@@ -27,6 +28,7 @@ OWNER_SELECTOR = "0x8da5cb5b"
 ADMIN_SELECTOR = "0xf851a440"  # admin()
 SAFE_THRESHOLD_SELECTOR = "0xe75235b8"  # getThreshold()
 SAFE_OWNERS_SELECTOR = "0xa0e67e2b"  # getOwners()
+FACET_ADDRESSES_SELECTOR = "0x52ef6b2c"  # facetAddresses(), ERC-2535 diamond loupe
 MIN_DELAY_SELECTOR = "0xf27a0c92"  # getMinDelay(), OpenZeppelin TimelockController
 DELAY_SELECTOR = "0x6a42b8f8"  # delay(), Compound-style Timelock
 # An address that is never a proxy admin, used to check that admin() is caller-gated.
@@ -34,6 +36,11 @@ PROBE_CALLER = "0x0000000000000000000000000000000000000001"
 MAX_CONTROL_HOPS = 3
 MAX_SAFE_OWNERS = 50
 MAX_TIMELOCK_DELAY = 10 * 365 * 86400
+DELEGATECALL = 0xF4
+# A spender deployed this recently, and unknown, is how most wallet drainers look.
+NEW_SPENDER_DAYS = 30
+AGE_SAMPLE_BLOCKS = 10_000
+AGE_PROBES = 7
 
 # Published addresses of widely used spender contracts, each with the official page it was
 # copied from (spender_registry.json). A match identifies a contract; it is never treated
@@ -64,20 +71,49 @@ NFT_MARKETPLACES = frozenset(
 )
 
 
+class SpenderFacts(TypedDict, total=False):
+    """What the tools observed about a spender. Rules and the planner read only these keys."""
+
+    kind: Literal["eoa", "delegated", "contract"]
+    proxy: bool
+    proxy_type: Literal["eip1967", "beacon", "diamond"]
+    control: Literal["single_key", "contract", "undetermined"]
+    # The upgrade authority was taken from owner(), the usual one in UUPS and ERC-2535.
+    control_assumed: bool
+    drift: Literal["upgraded", "code_changed", "unchanged"]
+    known: str | None
+    # Who owns a contract that is not a proxy: owner-only code may still move tokens.
+    owner_control: Literal["single_key", "contract"]
+    # The code contains DELEGATECALL, so it may run logic from elsewhere.
+    delegatecall: bool
+    age: Literal["new", "old", "unknown"]
+    age_days: float
+
+
 @dataclass
 class ToolContext:
     rpc: RpcClient
     chain_id: int
     chain_name: str
     prefix: str
-    targets: dict[str, PersistentExposure]
     contracts: dict[str, Contract]
     evidence: dict[str, Evidence]
+    # Permission ID -> the permission (main analysis) or just its spender (pre-sign check,
+    # where no permission exists yet).
+    targets: dict[str, PersistentExposure] = field(default_factory=dict)
+    spenders: dict[str, str] = field(default_factory=dict)
     # Block tag for "now": pinned to the exposure snapshot when one exists.
     tag: Any = "latest"
     # Compare the spender with its state at the approval block. Off for pre-sign checks,
     # where no approval exists yet.
     compare_history: bool = True
+    # (number, timestamp) of the checked block. When set, unknown spenders are dated.
+    head: tuple[int, int] | None = None
+
+    def spender(self, pid: str) -> str:
+        if pid in self.spenders:
+            return self.spenders[pid]
+        return self.targets[pid].historical.spender
 
 
 @dataclass
@@ -85,7 +121,7 @@ class ToolResult:
     claims: list[CitedClaim] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
     coverage: list[Coverage] = field(default_factory=list)
-    facts: dict[str, Any] = field(default_factory=dict)
+    facts: SpenderFacts = field(default_factory=lambda: SpenderFacts())
 
 
 def fingerprint(code: str) -> str:
@@ -104,12 +140,120 @@ def _historical_record(ctx: ToolContext, spender: str) -> tuple[str | None, str 
     return (code if isinstance(code, str) else None), contract.implementation
 
 
+def has_opcode(code: str, opcode: int) -> bool:
+    """Whether the bytecode executes `opcode` anywhere, skipping PUSH data."""
+    try:
+        raw = bytes.fromhex(code[2:]) if code.startswith("0x") else b""
+    except ValueError:
+        return False
+    i = 0
+    while i < len(raw):
+        op = raw[i]
+        if op == opcode:
+            return True
+        i += 1 + (op - 0x5F if 0x60 <= op <= 0x7F else 0)
+    return False
+
+
+async def _code_at(ctx: ToolContext, address: str, number: int) -> bool:
+    return await bytecode(ctx.rpc, address, hex(number)) != "0x"
+
+
+async def deployment(ctx: ToolContext, address: str) -> dict[str, Any]:
+    """When a contract was deployed, as far as it matters: within the last NEW_SPENDER_DAYS
+    (with the block), or before. Needs state from that long ago (an archive RPC); any read
+    that fails leaves the age unknown, which never clears anything."""
+    assert ctx.head is not None
+    number, timestamp = ctx.head
+    sample = max(number - AGE_SAMPLE_BLOCKS, 0)
+    block = await ctx.rpc.call("eth_getBlockByNumber", [hex(sample), False])
+    spacing = (timestamp - int(block["timestamp"], 16)) / max(number - sample, 1)
+    if spacing <= 0:
+        raise ValueError("block timestamps do not advance")
+    edge = max(number - int(NEW_SPENDER_DAYS * 86400 / spacing), 0)
+    if await _code_at(ctx, address, edge):
+        return {"age": "old", "checked_block": edge}
+    low, high = edge, number  # no code at low, code at high
+    while high - low > 1:
+        probes = sorted(
+            {low + (high - low) * i // (AGE_PROBES + 1) for i in range(1, AGE_PROBES + 1)}
+        )
+        probes = [p for p in probes if low < p < high]
+        found = await asyncio.gather(*(_code_at(ctx, address, p) for p in probes))
+        for probe, has_code in zip(probes, found, strict=True):
+            if has_code:
+                high = probe
+                break
+            low = probe
+    deployed = await ctx.rpc.call("eth_getBlockByNumber", [hex(high), False])
+    days = max(timestamp - int(deployed["timestamp"], 16), 0) / 86400
+    return {"age": "new", "deployed_block": high, "age_days": round(days, 1)}
+
+
+async def owner_profile(ctx: ToolContext, pid: str, spender: str, result: ToolResult) -> None:
+    """A contract that is not a proxy can still answer to one key: an owner whose functions
+    may move what was approved. Reports who owns it, without claiming what owner code does."""
+    owner = _word_address(await _try_call(ctx, spender, OWNER_SELECTOR))
+    if not owner or owner == spender:
+        return
+    chain: list[dict[str, Any]] = []
+    control, described = await classify_controller(ctx, owner, chain)
+    result.facts["owner_control"] = "single_key" if control == "single_key" else "contract"
+    eid = f"{ctx.prefix}:agent:{pid}:owner"
+    result.evidence.append(
+        Evidence(
+            id=eid,
+            source="eth_call owner() / eth_getCode",
+            description="The spender's owner() and what controls it",
+            data_json=json.dumps({"spender": spender, "block": ctx.tag, "chain": chain}),
+        )
+    )
+    text = f"Spender {short(spender)} has an owner: {described}."
+    if control == "single_key":
+        text += (
+            " Owner-only functions in its code may be able to move approved tokens; "
+            "TraceIntel does not read the source to rule that out."
+        )
+    result.claims.append(CitedClaim(id=f"{pid}:owner", text=text, evidence_ids=(eid,)))
+
+
+async def age_profile(ctx: ToolContext, pid: str, spender: str, result: ToolResult) -> None:
+    eid = f"{ctx.prefix}:agent:{pid}:age"
+    try:
+        found = await deployment(ctx, spender)
+    except (RpcError, ValueError, TypeError, KeyError) as exc:
+        found = {"age": "unknown", "error": type(exc).__name__}
+    result.facts["age"] = found["age"]
+    name = short(spender)
+    if found["age"] == "new":
+        result.facts["age_days"] = found["age_days"]
+        text = (
+            f"Spender {name} was deployed {found['age_days']:g} days ago, at block "
+            f"{found['deployed_block']}."
+        )
+    elif found["age"] == "old":
+        text = f"Spender {name} has existed for more than {NEW_SPENDER_DAYS} days."
+    else:
+        text = f"When spender {name} was deployed could not be read (it needs archive state)."
+    result.evidence.append(
+        Evidence(
+            id=eid,
+            source="eth_getCode at past blocks / eth_getBlockByNumber",
+            description=f"Whether the spender existed {NEW_SPENDER_DAYS} days ago, and if "
+            "not, the block it was deployed in",
+            data_json=json.dumps({"spender": spender, **found}),
+        )
+    )
+    result.claims.append(CitedClaim(id=f"{pid}:age", text=text, evidence_ids=(eid,)))
+
+
 async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
-    spender = ctx.targets[pid].historical.spender
+    spender = ctx.spender(pid)
     code = await bytecode(ctx.rpc, spender, ctx.tag)
     delegate = delegate_of(code)
     implementation = None
     beacon = None
+    diamond = False
     if code != "0x" and not delegate:
         implementation = storage_address(
             await ctx.rpc.call("eth_getStorageAt", [spender, IMPLEMENTATION_SLOT, ctx.tag])
@@ -118,13 +262,17 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
             beacon = storage_address(
                 await ctx.rpc.call("eth_getStorageAt", [spender, BEACON_SLOT, ctx.tag])
             )
+        if not implementation and not beacon:
+            facets = await _try_call(ctx, spender, FACET_ADDRESSES_SELECTOR)
+            diamond = bool(_address_array_length(facets))
     eid = f"{ctx.prefix}:agent:{pid}:spender"
     result = ToolResult(
         evidence=[
             Evidence(
                 id=eid,
-                source="eth_getCode / eth_getStorageAt",
-                description="Spender code and EIP-1967 implementation at the checked block",
+                source="eth_getCode / eth_getStorageAt / eth_call facetAddresses()",
+                description="Spender code, EIP-1967 implementation and ERC-2535 facets at the "
+                "checked block",
                 data_json=json.dumps(
                     {
                         "spender": spender,
@@ -134,17 +282,18 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
                         "delegate": delegate,
                         "implementation": implementation,
                         "beacon": beacon,
+                        "diamond": diamond,
                     }
                 ),
             )
         ],
-        facts={"kind": "eoa" if code == "0x" else "delegated" if delegate else "contract"},
+        facts=SpenderFacts(kind="eoa" if code == "0x" else "delegated" if delegate else "contract"),
     )
     name = short(spender)
     if code == "0x":
         text = (
-            f"Spender {name} has no contract code: it is an externally owned account, so "
-            "whoever holds its private key can move the approved tokens."
+            f"Spender {name} is a private-key account, not a contract: whoever holds the key "
+            "can move the approved tokens at any time, and no code limits what they do."
         )
     elif delegate:
         text = (
@@ -153,19 +302,40 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
         )
     elif implementation:
         result.facts["proxy"] = True
+        result.facts["proxy_type"] = "eip1967"
         text = (
             f"Spender {name} is an upgradeable EIP-1967 proxy; its logic currently lives at "
             f"{short(implementation)} and can be replaced by its upgrade authority."
         )
     elif beacon:
         result.facts["proxy"] = True
+        result.facts["proxy_type"] = "beacon"
         text = (
             f"Spender {name} is an upgradeable EIP-1967 beacon proxy; its logic comes from "
             f"beacon {short(beacon)} and can be replaced by the beacon's owner."
         )
+    elif diamond:
+        result.facts["proxy"] = True
+        result.facts["proxy_type"] = "diamond"
+        text = (
+            f"Spender {name} is an ERC-2535 diamond: its functions live in replaceable "
+            "facets, so its logic can be changed by whoever controls diamondCut."
+        )
     else:
-        text = f"Spender {name} is a contract with no EIP-1967 upgrade slot set."
+        result.facts["delegatecall"] = has_opcode(code, DELEGATECALL)
+        text = f"Spender {name} is a contract with no EIP-1967 upgrade slot and no diamond facets"
+        text += (
+            "; its code can DELEGATECALL, so it may run logic from elsewhere in a way "
+            "TraceIntel does not trace."
+            if result.facts["delegatecall"]
+            else "."
+        )
     result.claims.append(CitedClaim(id=f"{pid}:spender", text=text, evidence_ids=(eid,)))
+    if result.facts["kind"] == "contract" and not result.facts.get("proxy"):
+        await owner_profile(ctx, pid, spender, result)
+    unknown = spender not in KNOWN_SPENDERS.get(ctx.chain_id, {})
+    if ctx.head is not None and result.facts["kind"] == "contract" and unknown:
+        await age_profile(ctx, pid, spender, result)
     if not ctx.compare_history:
         return result
 
@@ -292,9 +462,12 @@ def _duration(seconds: int) -> str:
     return f"{hours:g} hour" + ("" if hours == 1 else "s")
 
 
+Control = Literal["single_key", "contract"]
+
+
 async def classify_controller(
     ctx: ToolContext, address: str, chain: list[dict[str, Any]]
-) -> tuple[str, str]:
+) -> tuple[Control, str]:
     """Walk an upgrade authority up to MAX_CONTROL_HOPS: key, Safe multisig, timelock, owner()."""
     code = await bytecode(ctx.rpc, address, ctx.tag)
     hop: dict[str, Any] = {"address": address, "code_bytes": (len(code) - 2) // 2}
@@ -332,7 +505,7 @@ VIA = {"eip1967_beacon": "its beacon, ", "immutable_admin": "an admin fixed in i
 
 
 async def upgrade_control(ctx: ToolContext, pid: str) -> ToolResult:
-    spender = ctx.targets[pid].historical.spender
+    spender = ctx.spender(pid)
     name = short(spender)
     admin = storage_address(await ctx.rpc.call("eth_getStorageAt", [spender, ADMIN_SLOT, ctx.tag]))
     found_by = "eip1967_admin_slot" if admin else None
@@ -345,6 +518,11 @@ async def upgrade_control(ctx: ToolContext, pid: str) -> ToolResult:
     if not admin:
         admin = await immutable_admin(ctx, spender, await bytecode(ctx.rpc, spender, ctx.tag))
         found_by = "immutable_admin" if admin else None
+    if not admin:
+        # UUPS proxies and ERC-2535 diamonds usually gate upgrades on owner().
+        owner = _word_address(await _try_call(ctx, spender, OWNER_SELECTOR))
+        if owner and owner != spender:
+            admin, found_by = owner, "owner_function"
     eid = f"{ctx.prefix}:agent:{pid}:control"
     chain: list[dict[str, Any]] = []
     data: dict[str, Any] = {
@@ -354,6 +532,7 @@ async def upgrade_control(ctx: ToolContext, pid: str) -> ToolResult:
         "found_by": found_by,
         "chain": chain,
     }
+    control: Literal["single_key", "contract", "undetermined"]
     if not admin:
         control = "undetermined"
         text = (
@@ -364,9 +543,19 @@ async def upgrade_control(ctx: ToolContext, pid: str) -> ToolResult:
     else:
         control, described = await classify_controller(ctx, admin, chain)
         via = VIA.get(found_by or "", "")
-        text = f"Upgrades to spender {name} are controlled by {via}{described}."
+        if found_by == "owner_function":
+            text = (
+                f"Upgrades to spender {name} are most likely controlled by its owner(), "
+                f"{described}: owner() is the usual upgrade authority in UUPS proxies and "
+                "ERC-2535 diamonds, but it was not read from the upgrade function itself."
+            )
+        else:
+            text = f"Upgrades to spender {name} are controlled by {via}{described}."
         if control == "single_key":
             text += " One private key can replace the spender's logic."
+    facts = SpenderFacts(control=control)
+    if found_by == "owner_function":
+        facts["control_assumed"] = True
     return ToolResult(
         claims=[CitedClaim(id=f"{pid}:control", text=text, evidence_ids=(eid,))],
         evidence=[
@@ -378,12 +567,12 @@ async def upgrade_control(ctx: ToolContext, pid: str) -> ToolResult:
                 data_json=json.dumps(data),
             )
         ],
-        facts={"control": control},
+        facts=facts,
     )
 
 
 async def known_spender(ctx: ToolContext, pid: str) -> ToolResult:
-    spender = ctx.targets[pid].historical.spender
+    spender = ctx.spender(pid)
     match = KNOWN_SPENDERS.get(ctx.chain_id, {}).get(spender)
     eid = f"{ctx.prefix}:agent:{pid}:known"
     text = (
@@ -410,7 +599,7 @@ async def known_spender(ctx: ToolContext, pid: str) -> ToolResult:
                 ),
             )
         ],
-        facts={"known": match},
+        facts=SpenderFacts(known=match),
     )
 
 
