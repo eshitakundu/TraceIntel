@@ -140,8 +140,8 @@ sent first. A transaction that sends or grants more than that is `TOO_MUCH_TO_CH
 A swap on a published router that pays the signer grants nothing and sends nothing away, but
 it can still trade everything for a worthless token. So Uniswap V2, V3 and Universal Router
 swaps are read for what they sell, what they buy, the least they accept and where the output
-ends up (`backend/app/presign/swaps.py`). For V4 the minimum is read only from `TAKE_ALL`; a
-minimum that can't be read adds no reason. No price is known: a swap between two listed tokens
+ends up (`backend/app/presign/swaps.py`). A V4 plan with several
+swaps or an unfamiliar layout may have a minimum that can't be read; that adds no reason. No price is known: a swap between two listed tokens
 at a bad rate, with a minimum to match, isn't caught.
 
 ## Verdict rules
@@ -434,7 +434,7 @@ The other block is an unlimited approval to a private-key account.
 - **Few requests clear a warning.** Only plain English instructions do. For any other wording
   the extra blocks come from patterns or a model, which can miss a mismatch or, rarely,
   misread an honest request.
-- **The token list is short.** It has 16 tokens on Ethereum and 4 on Monad. Buying or sending
+- **The token list is short.** It has 26 tokens on Ethereum and 4 on Monad. Buying or sending
   anything else warns, honest or not.
 - **No prices.** A swap between listed tokens at a terrible rate isn't recognised as one.
 - **The hosted endpoint is rules only.** `POST /api/v1/presign` (used by the `/check`

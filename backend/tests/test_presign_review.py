@@ -576,6 +576,35 @@ async def test_a_swap_that_may_return_nothing_is_not_allowed(tx: TxInput, rule: 
     assert "error" in ask(client, "eth_sendTransaction", raw(tx)) and wallet.asked == []
 
 
+def v4_buy(inside: int, take_all: int, layout: str = "bytes") -> TxInput:
+    """A Universal Router V4_SWAP: one exact-input swap, SETTLE_ALL WETH, TAKE_ALL USDC."""
+    key = "(address,address,uint24,int24,address)"
+    params = ((USDC, TOKEN, 500, 10, "0x" + "00" * 20), False, ETHER, inside)
+    single = encode([f"({key},bool,uint128,uint128,{layout})"], [(*params, *LAYOUTS[layout])])
+    settle = encode(["address", "uint256"], [TOKEN, ETHER])
+    take = encode(["address", "uint256"], [USDC, take_all])
+    plan = encode(["bytes", "bytes[]"], [bytes([0x06, 0x0C, 0x0F]), [single, settle, take]])
+    data = selector("execute(bytes,bytes[],uint256)")
+    data += encode(["bytes", "bytes[]", "uint256"], [bytes([0x10]), [plan], 2**40]).hex()
+    return TxInput.model_validate({"from": OWNER, "to": UNIVERSAL_ROUTER, "data": data})
+
+
+LAYOUTS: dict[str, tuple[Any, ...]] = {"bytes": (b"",), "uint256,bytes": (0, b"")}
+
+
+@pytest.mark.parametrize(
+    ("tx", "flagged"),
+    [
+        (v4_buy(0, 0), True),
+        (v4_buy(3000, 0), False),
+        (v4_buy(0, 3000), False),
+        (v4_buy(0, 0, "uint256,bytes"), False),  # not a layout known here: no claim
+    ],
+)
+async def test_a_v4_minimum_is_read_from_either_place(tx: TxInput, flagged: bool) -> None:
+    assert ("NO_MINIMUM_OUTPUT" in rules(await judged(tx))) is flagged
+
+
 async def test_a_token_minimum_does_not_hide_a_bad_price() -> None:
     report = await judged(swap(least=1), run=traded(TOKEN, ETHER, USDC, 3000 * 10**6))
     assert report.verdict == "warn" and "NO_MINIMUM_OUTPUT" in rules(report)
@@ -597,7 +626,7 @@ async def test_a_swap_is_compared_on_both_sides(tx: TxInput, run: Execution | No
 
 
 async def test_an_unlisted_output_is_not_confirmed_by_its_own_name() -> None:
-    text = f"swap 1 WETH to PEPE and send the PEPE to {COLD}"
+    text = f"swap 1 WETH to WOJAK and send the WOJAK to {COLD}"
     run = Execution(
         logs=(moved(TOKEN, OWNER, SPENDER, ETHER),),
         balances={TOKEN: (5 * ETHER, 4 * ETHER)},

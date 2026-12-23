@@ -12,7 +12,7 @@ WRAPPED = {1: "weth", 143: "wmon"}
 _LISTED = json.loads(Path(__file__).with_name("token_registry.json").read_text())
 REGISTRY: dict[int, dict[str, str]] = {int(k): v for k, v in _LISTED.items() if k.isdigit()}
 # Names that mean one well-known asset, whether or not its address is listed on every chain.
-TICKERS = frozenset(
+TICKERS = frozenset(name for listed in REGISTRY.values() for name in listed) | frozenset(
     "usdc usdt dai weth wbtc wsteth steth reth cbeth cbbtc link uni aave mkr ldo usds usde "
     "frax lusd gho pyusd wmon".split()
 )

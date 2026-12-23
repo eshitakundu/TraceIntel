@@ -116,22 +116,38 @@ def router_command(command: int, name: str, payload: bytes) -> tuple[list[Swap],
     return [], []
 
 
+def _v4_minimum(action: int, param: bytes) -> int | None:
+    """The minimum inside a v4 exact-input swap, or None when its layout is not the one known
+    here: newer routers add fields, and a misread minimum would be a false statement."""
+    words = [int.from_bytes(param[i : i + 32]) for i in range(0, len(param) - 31, 32)]
+    # (PoolKey, zeroForOne, amountIn, amountOutMinimum, hookData): 9 words, hookData last.
+    if action == 0x06 and len(words) > 9 and words[0] == 32 and words[9] == 9 * 32:
+        return words[8]
+    # (currencyIn, path, amountIn, amountOutMinimum): 4 words, the path second.
+    if action == 0x07 and len(words) > 4 and words[0] == 32 and words[2] == 4 * 32:
+        return words[4]
+    return None
+
+
 def v4_plan(actions: bytes, params: list[bytes]) -> list[Swap]:
     """A v4 plan as one trade: what it settles against what it takes."""
     if not V4_SWAPS & set(actions):
         return []
     paid: list[tuple[str, int]] = []
     taken: list[tuple[str, int | None, bool]] = []
+    inner = [_v4_minimum(a, p) for a, p in zip(actions, params, strict=True) if a in V4_SWAPS]
+    # Several swaps can be hops of one route, so only a single swap's minimum is the plan's.
+    own = inner[0] if len(inner) == 1 else None
     for action, param in zip(actions, params, strict=True):
         if action in (0x0B, 0x0C, 0x0F):  # SETTLE, SETTLE_ALL, TAKE_ALL (currency, amount)
             currency, value = abi_decode(["address", "uint256"], param)
             if action == 0x0F:
-                taken.append((currency.lower(), value, False))
+                taken.append((currency.lower(), max(value, own or 0) or own, False))
             else:
                 paid.append((currency.lower(), value))
-        elif action == 0x0E:  # TAKE(currency, recipient, amount): its minimum is in the swap
+        elif action == 0x0E:  # TAKE(currency, recipient, amount)
             currency, recipient, _ = abi_decode(["address", "address", "uint256"], param)
-            taken.append((currency.lower(), None, recipient.lower() == ADDRESS_THIS))
+            taken.append((currency.lower(), own, recipient.lower() == ADDRESS_THIS))
     if len({c for c, _ in paid}) != 1 or not taken:
         return [Swap(via="V4_SWAP")]
     amounts = [v for _, v in paid]
