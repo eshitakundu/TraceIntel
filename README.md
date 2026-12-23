@@ -120,7 +120,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 
 - **71 offline evaluation cases in CI** (`make evaluate`): 45 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
 - **366 tests:** 342 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
-- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 52 allow, 46 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
+- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 52 allow, 46 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. That run predates the swap checks, which turn 13 of those allows into warnings (39 / 59 / 2, derived from the same calldata). Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
 

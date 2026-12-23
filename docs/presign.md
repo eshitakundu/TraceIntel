@@ -399,13 +399,20 @@ On the same 100 transactions (blocks 26494216–26494223):
 | First release (`presign-live-before.json`) | 12 | 81 | 7 | 0 / 40 |
 | Batch decoding (`presign-live-after.json`) | 50 | 49 | 1 | 30 / 40 |
 | Outflows and registry (`presign-live-current.json`) | 53 | 46 | 1 | 29 / 40 |
-| Current, simulated (`presign-live-reviewed.json`) | 52 | 46 | 2 | 29 / 40 |
+| Simulated (`presign-live-reviewed.json`) | 52 | 46 | 2 | 29 / 40 |
 
-The current run checks each transaction at the block *before* it was mined, as a signer would
+The simulated run checks each transaction at the block *before* it was mined, as a signer would
 have. 90 simulated cleanly. 10 reverted there, most likely because they depended on something
 earlier in their own block, and warn as `WOULD_FAIL`; for one, that changed the verdict from
 allow. One warn became a block: an unlimited approval to an unknown contract, which at its own
 block was new. This run has no user requests, so it doesn't test request matching.
+
+**With the swap checks: 39 / 59 / 2.** This is derived, not a new run: the public RPC would not
+serve a complete one, and those checks need only the calldata. They turn 13 allows into
+warnings. All 13 buy a token that isn't on the short list, and 8 of them also accept any
+amount in return. The warnings are true, but most such purchases are probably honest, so this
+is the price of not letting an agent trade everything for a worthless token. Naming the
+token's address in a plain swap request clears the first warning.
 
 From the second to the third version, 15 verdicts changed, each for a stated reason:
 
