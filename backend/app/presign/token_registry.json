@@ -1,0 +1,27 @@
+{
+  "_about": "Well-known tokens, so that a request for USDC means the real one: any contract can call itself USDC. Symbols and addresses were checked against the Uniswap Labs Default token list (npm @uniswap/default-token-list 23.1.0). Being listed identifies a token; it says nothing about its value.",
+  "1": {
+    "usdc": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "usdt": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+    "dai": "0x6b175474e89094c44da98b954eedeac495271d0f",
+    "weth": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+    "wbtc": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+    "cbeth": "0xbe9895146f7af43049ca1c1ae358b0541ea49704",
+    "cbbtc": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+    "link": "0x514910771af9ca656af840dff83e8264ecf986ca",
+    "uni": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+    "aave": "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9",
+    "mkr": "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2",
+    "ldo": "0x5a98fcbea516cf06857215779fd812ca3bef1b32",
+    "usds": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+    "frax": "0x853d955acef822db058eb8505911ed77f175b99e",
+    "lusd": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+    "pyusd": "0x6c3ea9036406852006290770bedfcaba0e23a0e8"
+  },
+  "143": {
+    "usdc": "0x754704bc059f8c67012fed69bc8a327a5aafb603",
+    "usdt": "0xe7cd86e13ac4309349f30b3435a9d337750fc82d",
+    "weth": "0xee8c0e9f1bffb4eb878d8f15f368a02a35481242",
+    "wbtc": "0x0555e30da8f98308edb960aa94c0db47230d2b9c"
+  }
+}

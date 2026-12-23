@@ -143,9 +143,20 @@ def _number(value: Any, name: str) -> int:
     raise Refused(f"{name} must be a 0x-prefixed hex quantity.", INVALID_PARAMS)
 
 
+def clean(raw: Any) -> dict[str, Any]:
+    """The transaction as it is both checked and forwarded: no null fields, which mean the
+    same as absent ones, and chainId as hex (a JSON number has only one reading)."""
+    if not isinstance(raw, dict):
+        raise Refused("Expected exactly one transaction object.", INVALID_PARAMS)
+    tx = {name: value for name, value in raw.items() if value is not None}
+    if type(tx.get("chainId")) is int and tx["chainId"] >= 0:
+        tx["chainId"] = hex(tx["chainId"])
+    return tx
+
+
 def read_transaction(params: Any, policy: Policy) -> tuple[Decoded, dict[str, Any]]:
-    raw = _param(params, 0)
-    if not isinstance(raw, dict) or len(params) != 1:
+    raw = clean(_param(params, 0))
+    if len(params) != 1:
         raise Refused("Expected exactly one transaction object.", INVALID_PARAMS)
     if extra := sorted(set(raw) - TX_FIELDS):
         raise Refused(f"Transaction field {extra[0][:40]!r} is not checked, so it is refused.")
@@ -160,7 +171,7 @@ def read_transaction(params: Any, policy: Policy) -> tuple[Decoded, dict[str, An
     for name in ("nonce", "gas", "gasPrice", "maxFeePerGas", "maxPriorityFeePerGas"):
         if name in raw:
             _number(raw[name], name)
-    if raw.get("type", "0x2") not in ("0x0", "0x1", "0x2"):
+    if _number(raw.get("type", "0x2"), "type") > 2:
         raise Refused("Only transaction types 0, 1 and 2 are checked.")
     if not _access_list(raw.get("accessList", [])):
         raise Refused("The accessList cannot be read.", INVALID_PARAMS)
@@ -232,6 +243,11 @@ def read_message(params: Any, index: int) -> tuple[Decoded, dict[str, Any]]:
     _signer(_param(params, 1 - index))
     if not isinstance(message, str):
         raise Refused("The message is not a string.", INVALID_PARAMS)
+    if any("\ud800" <= c <= "\udfff" for c in message):
+        raise Refused("The message is not valid Unicode.", INVALID_PARAMS)
+    # eth_sign may sign the bytes as they are, so 32 bytes of text can be a hash in disguise.
+    if index == 1 and len(message.encode()) == 32:
+        raise Refused("A 32-byte eth_sign message can be a hash, so it is refused.")
     if BARE_HEX.fullmatch(message) or (
         message.strip()[:2].lower() == "0x" and not HEX.fullmatch(message)
     ):
@@ -269,7 +285,17 @@ class Guard:
     audit: Callable[[dict[str, Any]], None] = lambda entry: log.info(json.dumps(entry))
 
     async def handle(self, body: Any) -> dict[str, Any]:
-        """One JSON-RPC request in, one response out."""
+        """One JSON-RPC request in, one response out, whatever goes wrong. An exception here
+        would lose the answers to the rest of a batch, and with them a sent transaction."""
+        try:
+            return await self._handle(body)
+        except Exception as exc:
+            rid = body.get("id") if isinstance(body, dict) else None
+            method = str(body.get("method")) if isinstance(body, dict) else ""
+            self._record(method, "failed", type(exc).__name__)
+            return _error(rid, REJECTED, "TraceIntel guard: the request could not be handled.")
+
+    async def _handle(self, body: Any) -> dict[str, Any]:
         if not isinstance(body, dict) or not isinstance(body.get("method"), str):
             return _error(None, INVALID_REQUEST, "Not a JSON-RPC request.")
         rid, method, params = body.get("id"), body["method"], body.get("params", [])
@@ -310,7 +336,7 @@ class Guard:
     def _exact(self, method: str, params: Any, report: PresignReport) -> Any:
         """The parameters as the wallet should read them, leaving it nothing to interpret."""
         if method in ("eth_sendTransaction", "eth_signTransaction"):
-            return [with_fee_limit(params[0], report, self.policy)]
+            return [with_fee_limit(clean(params[0]), report, self.policy)]
         if method in ("personal_sign", "eth_sign"):
             index = 0 if method == "personal_sign" else 1
             message = params[index]

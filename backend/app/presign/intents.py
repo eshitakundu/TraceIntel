@@ -22,13 +22,15 @@ from app.blockchain.signature_resolver import resolve
 from app.models.base import FrozenModel
 from app.models.blockchain import Address
 from app.models.exposure import Quantity
-from app.presign import outflows
+from app.presign import outflows, swaps
 from app.presign.outflows import TRANSFERS, Outflow
+from app.presign.swaps import Exit, Swap
 
 # Uniswap's Permit2 is deployed at the same address on every chain it supports.
 PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
 MAX_INTENTS = 8
 MAX_OUTFLOWS = 16
+MAX_STEPS = 64
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 HEX = re.compile(r"^0x([0-9a-fA-F]{2})*$")
 
@@ -129,6 +131,9 @@ class Decoded(FrozenModel):
     intents: tuple[Intent, ...] = Field(default=(), max_length=MAX_INTENTS)
     # Assets sent to someone other than the signer, whatever the status.
     outflows: tuple[Outflow, ...] = Field(default=(), max_length=MAX_OUTFLOWS)
+    # Trades on published routers, and the steps that take their output out of the router.
+    swaps: tuple[Swap, ...] = Field(default=(), max_length=MAX_STEPS)
+    exits: tuple[Exit, ...] = Field(default=(), max_length=MAX_STEPS)
     listing: Listing | None = None
     # The signer would sign bytes whose meaning cannot be shown (a hash or a raw transaction).
     blind: bool = False
@@ -218,6 +223,16 @@ def _with_outflows(decoded: Decoded, flows: list[Outflow]) -> Decoded:
         update={
             "outflows": tuple(merged[:MAX_OUTFLOWS]),
             "truncated": decoded.truncated or len(merged) > MAX_OUTFLOWS,
+        }
+    )
+
+
+def _with_trades(decoded: Decoded, trades: list[Swap], exits: list[Exit]) -> Decoded:
+    return decoded.model_copy(
+        update={
+            "swaps": tuple(trades[:MAX_STEPS]),
+            "exits": tuple(exits[:MAX_STEPS]),
+            "truncated": decoded.truncated or max(len(trades), len(exits)) > MAX_STEPS,
         }
     )
 
@@ -476,6 +491,7 @@ NO_GRANT_CALLS: tuple[tuple[str, tuple[int, ...] | str | None], ...] = (
     ("initializePool((address,address,uint24,int24,address),uint160)", None),
 )
 ZERO_ADDRESS = "0x" + "00" * 20
+V3_SWAP_ROUTER = "0xe592427a0aece92de3edee1f18e0157c05861564"
 NO_GRANT = {selector(sig): (sig, path) for sig, path in NO_GRANT_CALLS}
 TRANSFER_SELECTORS = {selector(sig): sig for sig in TRANSFERS}
 # Every published contract in the registry, on any chain.
@@ -509,6 +525,7 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
         args = abi_decode(outflows.split_types(signature), bytes.fromhex(data[10:]))
         flows: list[Outflow] = []
         skipped: list[str] = []
+        recipient: str | None = None
         if path == V4_PLAN:
             plan = args[0]
             if name == "modifyLiquidities":
@@ -523,10 +540,12 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
             recipient = str(value).lower()
             # NonfungiblePositionManager.collect pays address(0) to itself, so a later
             # unwrapWETH9 or sweepToken in the same multicall can forward the fees.
-            if name == "collect" and recipient == ZERO_ADDRESS:
+            # The first V3 SwapRouter reads address(0) the same way.
+            if recipient == ZERO_ADDRESS and (name == "collect" or to == V3_SWAP_ROUTER):
                 recipient = to
             if not outflows.is_own(recipient, owner, to):
                 flows.append(Outflow(kind="swap_output", recipient=recipient, via=name))
+        trades, exits = swaps.router_function(name, args, to, recipient)
     except (DecodingError, ValueError, OverflowError, TypeError, IndexError) as exc:
         return _unknown(f"The {name} calldata is malformed ({type(exc).__name__}).", signature)
     if skipped:
@@ -536,7 +555,7 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
     note = f"{name} grants no token permission" + (
         "; part of its output goes to another address." if flows else "."
     )
-    return _with_outflows(_no_grant(signature, note), flows)
+    return _with_outflows(_with_trades(_no_grant(signature, note), trades, exits), flows)
 
 
 def _merge(function: str, parts: list[Decoded]) -> Decoded:
@@ -574,7 +593,9 @@ def _merge(function: str, parts: list[Decoded]) -> Decoded:
             note=note,
             truncated=truncated,
         )
-    return _with_outflows(merged, flows)
+    trades = [swap for part in parts for swap in part.swaps]
+    exits = [step for part in parts for step in part.exits]
+    return _with_outflows(_with_trades(merged, trades, exits), flows)
 
 
 def _self_permit(owner: str, router: str, data: str) -> Decoded:
@@ -636,6 +657,7 @@ def _router_commands(
                 if skipped
                 else _no_grant(name, f"{name}.")
             )
+            part = _with_trades(part, *swaps.router_command(command, name, payload))
             parts.append(_with_outflows(part, flows))
         elif command == ROUTER_SUB_PLAN and depth < MAX_DEPTH:
             sub_commands, sub_inputs = abi_decode(["bytes", "bytes[]"], payload)

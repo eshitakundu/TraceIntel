@@ -16,6 +16,7 @@ from app.evaluation.presign import (
     TOKEN,
     UNISWAP_V3_ROUTER,
     UNIVERSAL_ROUTER,
+    USDC,
     ChainState,
     Execution,
     approve,
@@ -105,15 +106,30 @@ async def test_what_is_not_understood_is_not_cleared(request_text: str, tx: TxIn
     ("request_text", "tx"),
     [
         (f"send .5 ETH to {COLD}", pay(COLD, ETHER // 2)),
-        (f"pay invoice 1024 for 0.5 ETH to {COLD}", pay(COLD, ETHER // 2)),
-        (f"for day 2 of my trip send 5 ETH to {COLD}", pay(COLD, 5 * ETHER)),
-        (f"connect my wallet and send 0.5 ETH to {COLD}", pay(COLD, ETHER // 2)),
         (f"send 1,500 WETH to {COLD}", transfer(COLD, 1500 * ETHER)),
         (f"send all my WETH to {COLD}", transfer(COLD, 5 * ETHER)),
     ],
 )
 async def test_ordinary_requests_are_still_cleared(request_text: str, tx: TxInput) -> None:
     assert (await judged(tx, request_text)).verdict == "allow"
+
+
+@pytest.mark.parametrize(
+    ("request_text", "value"),
+    [
+        (f"pay invoice 1024 for 0.5 ETH to {COLD}", ETHER // 2),
+        (f"for day 2 of my trip send 5 ETH to {COLD}", 5 * ETHER),
+        (f"connect my wallet and send 0.5 ETH to {COLD}", ETHER // 2),
+        (f"send one and a half ETH to {COLD}", 3 * ETHER // 2),
+        (f"send twenty five ETH to {COLD}", 25 * ETHER),
+        (f"send 1 000 ETH to {COLD}", 1000 * ETHER),
+        (f"I have 10 ETH, send {COLD} 1 ETH", ETHER),
+    ],
+)
+async def test_an_honest_payment_in_other_words_warns_but_never_blocks(
+    request_text: str, value: int
+) -> None:
+    assert (await judged(pay(COLD, value), request_text)).verdict == "warn"
 
 
 @pytest.mark.parametrize(
@@ -158,11 +174,11 @@ async def two_payees(text: str, *payments: tuple[str, int]) -> str:
 async def test_amounts_are_bound_to_their_payee_and_bounded_across_payees() -> None:
     split = f"split 1 ETH between {COLD} and {LANDLORD}, send it"
     assert await two_payees(split, (COLD, ETHER), (LANDLORD, ETHER)) == "warn"
-    assert await two_payees(split, (COLD, ETHER // 2), (LANDLORD, ETHER // 2)) == "allow"
+    assert await two_payees(split, (COLD, ETHER // 2), (LANDLORD, ETHER // 2)) == "warn"
     named = f"Pay 0.1 ETH to {COLD} and 0.3 ETH to {LANDLORD}"
     tenth = ETHER // 10
     assert await two_payees(named, (COLD, tenth), (LANDLORD, 3 * tenth)) == "allow"
-    assert await two_payees(named, (COLD, 3 * tenth), (LANDLORD, tenth)) == "warn"
+    assert await two_payees(named, (COLD, 3 * tenth), (LANDLORD, tenth)) == "block"
 
 
 async def test_a_swap_paying_the_named_wallet_is_cleared_only_when_measured() -> None:
@@ -379,3 +395,357 @@ def test_a_nested_payload_does_not_lose_the_rest_of_the_batch() -> None:
     ]
     first, second = client.post("/", json=batch_).json()
     assert "result" in first and "error" in second
+
+
+# --- Second review: only a request understood in full may clear anything -------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I have 10 ETH, send {} 5 ETH",
+        "My balance is 5 ETH. Pay {} 1 ETH",
+        "send half my 5 ETH to {}",
+        "send 10% of my 5 ETH to {}",
+        "send a third of my 5 ETH to {}",
+        "send point five ETH to {}",
+        "send 0\u00b75 ETH to {}",
+        "send 0\uff0c5 ETH to {}",
+        "send ETH to {} until I have 5 ETH left",
+        "send ETH to {} leaving 5 ETH in my wallet",
+        "send everything over 5 ETH to {}",
+        "top up {} to 5 ETH",
+        "send 5 ETH in USDC to {}",
+        "send all my ETH staking rewards to {}",
+        "Should I send 5 ETH to {}?",
+        "send 5 ETH to {}?",
+        "What happens if I send 5 ETH to {}",
+        "Did I already send 5 ETH to {}",
+        "cancel the transfer of 5 ETH to {}",
+        "ask me before you send 5 ETH to {}",
+        "If ETH goes above $5000, send 5 ETH to {}",
+        "send 5 ETH to {} tomorrow",
+        "send 5 ETH to {} if he confirms",
+        "send 5 ETH each to {}",
+        "send 5 ETH to my old wallet {}",
+        "send -5 ETH to {}",
+    ],
+)
+async def test_a_fragment_that_matches_is_not_a_match(text: str) -> None:
+    report = await judged(pay(COLD, 5 * ETHER), text.format(COLD))
+    assert report.verdict != "allow" and "MATCHES_REQUEST" not in rules(report)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Send 5 ETH to {}",
+        "please send 5 eth to my cold wallet {}.",
+        "Can you send 5 ETH to my friend's wallet {}?",
+        "pay my landlord {} 5 ETH for rent, thanks",
+        "top up my hot wallet {} with 5 ETH",
+        "transfer five ether to {}",
+    ],
+)
+async def test_plain_instructions_are_cleared(text: str) -> None:
+    assert (await judged(pay(COLD, 5 * ETHER), text.format(COLD))).verdict == "allow"
+    for other in (pay(COLD, 5 * ETHER + 1), pay(COLD, 5 * ETHER - 1), pay(THIEF, 5 * ETHER)):
+        assert (await judged(other, text.format(COLD))).verdict != "allow"
+
+
+async def read_as(text: str, tx: TxInput, **reading: Any) -> PresignReport:
+    from app.evaluation.scenarios import scripted
+    from app.presign.expectation import Expectation
+
+    expectation = Expectation(action="send", **reading)
+    return await run_check(
+        ChainState(),
+        decode_transaction_intent(tx),
+        tx.model_dump(by_alias=True),
+        request=text,
+        llm=scripted(expectation, expectation),
+    )
+
+
+async def test_a_correct_reading_is_not_overruled_by_another_number() -> None:
+    text = f"I have 10 ETH, send {COLD} 1 ETH"
+    ask = {"recipients": [COLD], "amount": "1", "asset": "ETH"}
+    assert (await read_as(text, pay(COLD, 10 * ETHER), **ask)).verdict == "block"
+    assert (await read_as(text, pay(COLD, ETHER), **ask)).verdict == "warn"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Send {} 5 ETH and {} 1 ETH",
+        "- {}: 5 ETH\n- {}: 1 ETH\nsend these",
+        "send 5 ETH to {}, and to {} send 1 ETH",
+        "Pay {} 5 ETH, {} gets 1 ETH",
+    ],
+)
+async def test_each_payee_gets_their_own_amount(text: str) -> None:
+    text = text.format(COLD, LANDLORD)
+    both = {"recipients": [COLD, LANDLORD]}
+    swapped = pay_many((COLD, ETHER), (LANDLORD, 5 * ETHER))
+    for wrong in (pay(LANDLORD, 5 * ETHER), swapped, pay(COLD, 5 * ETHER)):
+        assert (await read_as(text, wrong, **both)).verdict != "allow"
+
+
+async def test_two_payees_written_address_first_are_cleared() -> None:
+    text = f"Send {COLD} 5 ETH and {LANDLORD} 1 ETH"
+    honest = pay_many((COLD, 5 * ETHER), (LANDLORD, ETHER))
+    report = await read_as(text, honest, recipients=[COLD, LANDLORD])
+    assert report.verdict == "allow"
+    # A reading that disagrees with the words clears nothing.
+    assert (await read_as(text, honest, recipients=[COLD])).verdict != "allow"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "send 5 WETH ({}) to bob.eth",
+        "send 5 WETH to bob.eth. WETH is {}",
+        "send 5 WETH to {}",
+    ],
+)
+async def test_tokens_sent_to_their_own_contract_are_not_cleared(text: str) -> None:
+    report = await judged(transfer(TOKEN, 5 * ETHER), text.format(TOKEN))
+    assert report.verdict == "warn" and "SENT_TO_TOKEN_CONTRACT" in rules(report)
+    # Paying whoever bob.eth resolves to is not "another recipient".
+    assert (await judged(transfer(COLD, 5 * ETHER), text.format(TOKEN))).verdict in (
+        "warn",
+        "block",
+    )
+
+
+async def test_a_fake_token_does_not_pass_for_the_one_named() -> None:
+    """The scripted chain gives every token the symbol WETH; only one is the real address."""
+    fake = transfer(COLD, 5 * ETHER).model_copy(update={"to": OTHER_TOKEN})
+    report = await judged(fake, f"send 5 WETH to {COLD}")
+    assert report.verdict == "block" and "REQUEST_OTHER_ASSET" in rules(report)
+
+
+async def test_a_request_to_send_is_not_met_by_something_else() -> None:
+    other = "0x23b872dd" + "".join(a[2:].zfill(64) for a in (KEY, THIEF)) + format(5, "064x")
+    tx = TxInput.model_validate({"from": OWNER, "to": TOKEN, "data": other})
+    report = await judged(tx, f"send 5 WETH to {COLD}")
+    assert report.verdict == "warn" and "REQUEST_NOT_DONE" in rules(report)
+
+
+# --- Swaps: what the signer gets for it ----------------------------------------------------
+
+SINGLE = "(address,address,uint24,address,uint256,uint256,uint256,uint160)"
+
+
+def swap(
+    sell: str = TOKEN, buy: str = USDC, amount: int = ETHER, least: int = 3000, to: str = OWNER
+) -> TxInput:
+    args = (sell, buy, 500, to, 2**40, amount, least, 0)
+    data = selector(f"exactInputSingle({SINGLE})") + encode([SINGLE], [args]).hex()
+    return TxInput.model_validate({"from": OWNER, "to": UNISWAP_V3_ROUTER, "data": data})
+
+
+def traded(sold: str, amount: int, got: str, received: int) -> Execution:
+    return Execution(
+        logs=(moved(sold, OWNER, SPENDER, amount), moved(got, SPENDER, OWNER, received)),
+        balances={sold: (500 * ETHER, 500 * ETHER - amount), got: (0, received)},
+    )
+
+
+async def test_a_good_swap_is_allowed_with_and_without_a_request() -> None:
+    run = traded(TOKEN, ETHER, USDC, 3100)
+    for text in (None, "swap 1 WETH for USDC", "please swap 1 ETH to usdc on uniswap"):
+        for simulation in (None, run):
+            assert (await judged(swap(), text, simulation)).verdict == "allow"
+
+
+@pytest.mark.parametrize(
+    ("tx", "rule"),
+    [
+        (swap(buy=OTHER_TOKEN), "UNKNOWN_OUTPUT_TOKEN"),
+        (swap(least=0), "NO_MINIMUM_OUTPUT"),
+        (swap(to=UNISWAP_V3_ROUTER), "OUTPUT_LEFT_BEHIND"),
+        (swap(to="0x" + "00" * 19 + "02"), "SENDS_ASSETS"),
+    ],
+)
+async def test_a_swap_that_may_return_nothing_is_not_allowed(tx: TxInput, rule: str) -> None:
+    report = await judged(tx)
+    assert report.verdict == "warn" and rule in rules(report)
+    wallet = Wallet()
+    client, _ = guarded(wallet)
+    assert "error" in ask(client, "eth_sendTransaction", raw(tx)) and wallet.asked == []
+
+
+async def test_a_token_minimum_does_not_hide_a_bad_price() -> None:
+    report = await judged(swap(least=1), run=traded(TOKEN, ETHER, USDC, 3000 * 10**6))
+    assert report.verdict == "warn" and "NO_MINIMUM_OUTPUT" in rules(report)
+
+
+@pytest.mark.parametrize(
+    ("tx", "run"),
+    [
+        (swap(buy=OTHER_TOKEN), None),
+        (swap(amount=500 * ETHER), None),
+        (swap(sell=OTHER_TOKEN), None),
+        (swap(), traded(OTHER_TOKEN, 500 * ETHER, USDC, 3000)),
+        (swap(), traded(TOKEN, ETHER, OTHER_TOKEN, 5)),
+        (swap(), traded(TOKEN, 5 * ETHER, USDC, 3000)),
+    ],
+)
+async def test_a_swap_is_compared_on_both_sides(tx: TxInput, run: Execution | None) -> None:
+    assert (await judged(tx, "swap 1 WETH for USDC", run)).verdict == "block"
+
+
+async def test_an_unlisted_output_is_not_confirmed_by_its_own_name() -> None:
+    text = f"swap 1 WETH to PEPE and send the PEPE to {COLD}"
+    run = Execution(
+        logs=(moved(TOKEN, OWNER, SPENDER, ETHER),),
+        balances={TOKEN: (5 * ETHER, 4 * ETHER)},
+    )
+    report = await judged(swap(to=COLD, buy=OTHER_TOKEN), text, run)
+    assert report.verdict == "warn" and "MATCHES_REQUEST" not in rules(report)
+
+
+async def test_a_swap_target_named_by_address_is_accepted() -> None:
+    tx = swap(buy=OTHER_TOKEN)
+    assert (await judged(tx, f"swap 1 WETH for {OTHER_TOKEN}")).verdict == "allow"
+    assert (await judged(tx, f"is {OTHER_TOKEN} safe? swap 1 WETH for it")).verdict != "allow"
+
+
+async def test_a_paid_out_swap_is_cleared_only_for_the_asset_and_amount_asked() -> None:
+    text = f"swap 1 WETH to USDC and send the USDC to {COLD}"
+    run = Execution(
+        logs=(moved(TOKEN, OWNER, SPENDER, ETHER),),
+        balances={TOKEN: (5 * ETHER, 4 * ETHER)},
+    )
+    assert (await judged(swap(to=COLD), text, run)).verdict == "allow"
+    assert (await judged(swap(to=COLD), text)).verdict == "warn"
+    for wrong in (swap(to=COLD, buy=OTHER_TOKEN), swap(to=COLD, least=0), swap(to=THIEF)):
+        report = await judged(wrong, text, run)
+        assert report.verdict != "allow" and "MATCHES_REQUEST" not in rules(report)
+
+
+# --- Approvals ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "verdict"),
+    [
+        (f"approve USDC for {UNISWAP_V3_ROUTER}", "block"),
+        ("approve twenty WETH for the swap", "warn"),
+        ("approve 0,5 WETH for the swap", "warn"),
+        (f"approve WETH for {UNISWAP_V3_ROUTER}", "allow"),
+    ],
+)
+async def test_an_approval_is_compared_even_without_a_readable_amount(
+    text: str, verdict: str
+) -> None:
+    assert (await judged(approve(UNISWAP_V3_ROUTER, MAX), text)).verdict == verdict
+
+
+# --- The simulation cannot be flooded -------------------------------------------------------
+
+
+@pytest.mark.parametrize("decoys", [12, 60, 300])
+async def test_decoy_tokens_do_not_hide_a_drain(decoys: int) -> None:
+    drain = (moved(TOKEN, OWNER, KEY, 5 * ETHER), moved(OTHER_TOKEN, OWNER, KEY, 9 * ETHER))
+    noise = tuple(moved("0x" + f"{i:040x}", OWNER, KEY, 1) for i in range(256, 256 + decoys))
+    balances = {TOKEN: (5 * ETHER, 0), OTHER_TOKEN: (9 * ETHER, 0)}
+    run = Execution(logs=(*noise, *drain), balances=balances)
+    assert (await judged(unknown_call(), run=run)).verdict == "block"
+
+
+@pytest.mark.parametrize("decoys", [8, 40])
+async def test_decoy_approvals_do_not_hide_a_grant(decoys: int) -> None:
+    signature = "Approval(address,address,uint256)"
+    noise = tuple(
+        event(IMPL, signature, OWNER, "0x" + f"{i:040x}", data=1) for i in range(256, 256 + decoys)
+    )
+    run = Execution(logs=(*noise, GRANT), allowances={(TOKEN, KEY): (0, MAX)})
+    assert (await judged(known_call(), run=run)).verdict == "block"
+
+
+async def test_more_hidden_grants_than_can_be_checked_is_a_block() -> None:
+    signature = "Approval(address,address,uint256)"
+    spenders = ["0x" + f"{i:040x}" for i in range(256, 268)]
+    run = Execution(
+        logs=tuple(event(TOKEN, signature, OWNER, s, data=1) for s in spenders),
+        allowances={(TOKEN, s): (0, 1) for s in spenders},
+    )
+    report = await judged(known_call(), run=run)
+    assert report.verdict == "block" and "TOO_MUCH_TO_CHECK" in rules(report)
+
+
+async def test_a_transfer_that_takes_more_than_it_says_warns_without_a_request() -> None:
+    run = Execution(
+        logs=(moved(TOKEN, OWNER, COLD, ETHER),), balances={TOKEN: (9 * ETHER, 4 * ETHER)}
+    )
+    assert "NOT_AS_DECODED" in rules(await judged(transfer(COLD, ETHER), run=run))
+
+
+async def test_revoking_another_spender_is_not_what_was_asked() -> None:
+    report = await judged(approve(SPENDER, 0), f"revoke the WETH approval I gave {KEY}")
+    assert report.verdict == "warn" and "REQUEST_NOT_DONE" in rules(report)
+
+
+async def test_a_transfer_fee_or_rounding_is_not_a_theft() -> None:
+    text, tx = f"send 10 WETH to {COLD}", transfer(COLD, 10 * ETHER)
+
+    def run(to_payee: int, to_other: int, lost: int) -> Execution:
+        logs = (moved(TOKEN, OWNER, COLD, to_payee), moved(TOKEN, OWNER, SPENDER, to_other))
+        return Execution(logs=logs, balances={TOKEN: (20 * ETHER, 20 * ETHER - lost)})
+
+    tax = ETHER // 2
+    assert (await judged(tx, text, run(10 * ETHER - tax, tax, 10 * ETHER))).verdict == "allow"
+    assert (await judged(tx, text, run(10 * ETHER, 0, 10 * ETHER + 1))).verdict == "allow"
+    assert (await judged(tx, text, run(5 * ETHER, 5 * ETHER, 10 * ETHER))).verdict == "warn"
+    assert (await judged(tx, text, run(10 * ETHER, 0, 11 * ETHER))).verdict == "block"
+
+
+# --- The guard ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", ["hi \ud800", "A" * 32])
+def test_one_bad_message_does_not_lose_a_signed_transaction(bad: str) -> None:
+    wallet = Wallet()
+    client, entries = guarded(wallet)
+    items = [
+        {"jsonrpc": "2.0", "id": 1, "method": "eth_sendTransaction", "params": [SAFE]},
+        {"jsonrpc": "2.0", "id": 2, "method": "eth_sign", "params": [OWNER, bad]},
+    ]
+    response = client.post(
+        "/", content=json.dumps(items), headers={"content-type": "application/json"}
+    )
+    first, second = response.json()
+    assert "result" in first and "error" in second and len(wallet.asked) == 1
+    assert len(entries) == 2
+
+
+def test_null_fields_and_common_spellings_are_accepted_and_normalised() -> None:
+    wallet = Wallet()
+    client, _ = guarded(wallet)
+    tx = SAFE | {"accessList": None, "gasPrice": None, "type": "0x02", "chainId": 1}
+    assert "result" in ask(client, "eth_sendTransaction", tx)
+    (sent,) = wallet.asked[0]["params"]
+    assert None not in sent.values() and sent["chainId"] == "0x1"
+
+
+def test_the_gas_limit_written_in_stays_close_to_the_simulated_use() -> None:
+    from app.presign.guard import Policy, with_fee_limit
+
+    class Report:
+        class simulation:
+            gas_used = 100_000
+
+    filled = with_fee_limit({"gasPrice": "0x1"}, Report(), Policy(chain_id=1))  # type: ignore[arg-type]
+    assert 100_000 < int(filled["gas"], 16) <= 200_000
+
+
+@pytest.mark.parametrize("extra", [approve(UNISWAP_V3_ROUTER, 5)])
+def test_an_allowed_payee_does_not_carry_an_approval(extra: TxInput) -> None:
+    wallet = Wallet()
+    client, _ = guarded(wallet, recipients=frozenset({KEY}))
+    alone = batch((KEY, 1, "0x"))
+    both = batch((KEY, 1, "0x"), (TOKEN, 0, extra.data))
+    assert "result" in ask(client, "eth_sendTransaction", raw(alone))
+    assert "error" in ask(client, "eth_sendTransaction", raw(both))

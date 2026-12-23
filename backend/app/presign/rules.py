@@ -16,6 +16,8 @@ from app.models.base import FrozenModel
 from app.presign.intents import APPROVAL_SIGNATURES, Decoded, Intent, Listing, unlimited
 from app.presign.outflows import TRANSFERS
 from app.presign.reads import State
+from app.presign.swaps import Trade, trade
+from app.presign.tokens import REGISTRY, WRAPPED, recognised
 
 if TYPE_CHECKING:
     from app.presign.expectation import RequestCheck
@@ -144,6 +146,16 @@ def outflow_reasons(decoded: Decoded, matched: set[int] | None = None) -> list[R
     for index, flow in enumerate(decoded.outflows):
         if flow.kind == "listing" or flow.recipient is None or index in (matched or set()):
             continue
+        if flow.asset is not None and flow.recipient == flow.asset:
+            reasons.append(
+                Reason(
+                    rule="SENT_TO_TOKEN_CONTRACT",
+                    severity="warn",
+                    text=f"Sends tokens to their own contract, {short(flow.recipient)}. Tokens "
+                    "sent there are usually lost for good.",
+                    claim_ids=(f"o{index}",),
+                )
+            )
         if flow.kind == "fee" and small:
             reasons.append(
                 Reason(
@@ -239,6 +251,68 @@ PLAIN_CALLS = frozenset(TRANSFERS) | APPROVAL_SIGNATURES
 MAX_FEES = 2
 
 
+# Rebasing tokens can move a few base units more or less than asked.
+ROUNDING = 10
+# The largest share of a transfer that a token may divert and still be called a fee.
+MAX_TRANSFER_FEE = 10
+
+
+def trade_of(decoded: Decoded, chain_id: int) -> Trade:
+    wrapped = REGISTRY.get(chain_id, {}).get(WRAPPED.get(chain_id, ""))
+    return trade(decoded.swaps, decoded.exits, wrapped)
+
+
+def trade_reasons(
+    decoded: Decoded, chain_id: int, simulation: "Simulation | None", named: set[str]
+) -> list[Reason]:
+    """What a swap gives the signer. Paying yourself is not enough: the token received can be
+    worthless, the least accepted can be nothing, or the output can be left for others."""
+    if not decoded.swaps:
+        return []
+    result = trade_of(decoded, chain_id)
+    reasons: list[Reason] = []
+
+    def warn(rule: str, text: str) -> None:
+        reasons.append(Reason(rule=rule, severity="warn", text=text, claim_ids=("input",)))
+
+    unlisted = sorted(t for t in result.bought if not recognised(t, chain_id) and t not in named)
+    if result.unreadable:
+        warn("UNKNOWN_OUTPUT_TOKEN", "Could not read which token this swap gives you.")
+    if unlisted:
+        warn(
+            "UNKNOWN_OUTPUT_TOKEN",
+            f"This swap buys {', '.join(short(t) for t in unlisted[:3])}, which is not on "
+            "TraceIntel's short list of well-known tokens. Anyone can create a worthless token "
+            "with a familiar name: check this address.",
+        )
+    if result.left_behind:
+        warn(
+            "OUTPUT_LEFT_BEHIND",
+            "This swap leaves its output in the router, where anyone can take it.",
+        )
+    if result.unprotected:
+        warn(
+            "NO_MINIMUM_OUTPUT",
+            "This swap accepts any amount in return, even nothing. A minimum protects you from "
+            "a bad price or a manipulated pool.",
+        )
+    elif simulation is not None and simulation.status == "ok":
+        received = {
+            "0x" + "00" * 20 if c.kind == "native" else c.asset: int(c.amount_raw)
+            for c in simulation.gains
+            if c.kind != "nft"
+        }
+        for token, least in result.minimum.items():
+            if least is not None and least * 2 < received.get(token, 0):
+                warn(
+                    "NO_MINIMUM_OUTPUT",
+                    "The least this swap accepts is under half of what it gives when simulated, "
+                    "so it barely protects you from a bad price.",
+                )
+                break
+    return reasons
+
+
 def is_plain(decoded: Decoded) -> bool:
     return decoded.status != "unrecognised" and (
         decoded.function is None or decoded.function in PLAIN_CALLS
@@ -259,11 +333,26 @@ def undeclared_losses(decoded: Decoded, simulation: "Simulation") -> "list[Asset
         total = None if None in amounts else sum(int(a) for a in amounts if a is not None)
         if (
             not flows
-            or (loss.kind != "nft" and total is not None and int(loss.amount_raw) > total)
-            or not set(loss.recipients) <= {f.recipient for f in flows}
+            or (
+                loss.kind != "nft"
+                and total is not None
+                and int(loss.amount_raw) > total + (ROUNDING if loss.kind == "token" else 0)
+            )
+            or not _reaches(loss, {f.recipient for f in flows if f.recipient}, simulation)
         ):
             found.append(loss)
     return found
+
+
+def _reaches(loss: "AssetChange", payees: set[str], simulation: "Simulation") -> bool:
+    """Whether what left went to the decoded recipients. A token may keep a small fee for
+    itself or burn it: the total is still bounded by what the calldata says."""
+    if set(loss.recipients) <= payees:
+        return True
+    paid = simulation.paid.get(loss.asset or "", {})
+    total = sum(paid.values())
+    diverted = sum(v for to, v in paid.items() if to not in payees)
+    return loss.kind == "token" and diverted * 100 <= total * MAX_TRANSFER_FEE and total > 0
 
 
 def simulation_reasons(
@@ -332,7 +421,7 @@ def simulation_reasons(
                 rule="NOT_AS_DECODED",
                 severity="warn",
                 text="When simulated, this transaction takes assets, or sends them to someone, "
-                "that its calldata does not show. An honest token does not do this.",
+                "that its calldata does not show.",
                 claim_ids=cited,
             )
         )
@@ -360,6 +449,16 @@ def simulation_reasons(
                     claim_ids=cited,
                 )
             )
+    if simulation.overflow:
+        reasons.append(
+            Reason(
+                rule="TOO_MUCH_TO_CHECK",
+                severity="block",
+                text="When simulated, this transaction sends more assets or grants more "
+                "permissions than can be measured. Flooding a check is a way to hide a theft.",
+                claim_ids=cited,
+            )
+        )
     if simulation.truncated:
         reasons.append(
             Reason(
@@ -586,6 +685,7 @@ def evaluate(
 ) -> tuple[Severity, list[Reason], int]:
     """The verdict, the reasons to show, and how many more there were."""
     reasons = payload_reasons(decoded, chain_id, request)
+    reasons += trade_reasons(decoded, chain_id, simulation, request.output_ok if request else set())
     reasons += simulation_reasons(decoded, simulation, hidden)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)

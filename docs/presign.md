@@ -121,7 +121,8 @@ ERC-1155 have no list to compare; an NFT *received* counts only if the collectio
 a warning; an undecodable call stays `warn` however harmless it looks. Permissions found
 only by the simulation go through the same spender checks as decoded ones, so a hidden
 approval to a private key is a `block`. A plain transfer or approval must do exactly what its
-calldata says when run: any other loss, amount or recipient is `NOT_AS_DECODED`.
+calldata says when run: any other loss, amount or recipient is `NOT_AS_DECODED`. A token may
+keep or burn up to 10% of a transfer as its fee, and round by 10 base units.
 
 **It can't be switched off from inside.** If the transaction ran once but then behaved
 differently, or its effects can't be measured, `status` is `unstable`, which warns.
@@ -130,6 +131,18 @@ If the provider doesn't serve `eth_simulateV1`, or it takes over 8 seconds, `sim
 is `unavailable`, a coverage gap says so, and the decoded verdict stands. A revert string is
 the contract's own text: it appears only in `simulation.revert_reason` and the evidence, never
 in a reason or claim. Signatures and messages have nothing to execute.
+
+**It can't be flooded.** Up to 48 tokens and 32 permissions are measured, those the signer
+sent first. A transaction that sends or grants more than that is `TOO_MUCH_TO_CHECK`, a block.
+
+## Swaps
+
+A swap on a published router that pays the signer grants nothing and sends nothing away, but
+it can still trade everything for a worthless token. So Uniswap V2, V3 and Universal Router
+swaps are read for what they sell, what they buy, the least they accept and where the output
+ends up (`backend/app/presign/swaps.py`). For V4 the minimum is read only from `TAKE_ALL`; a
+minimum that can't be read adds no reason. No price is known: a swap between two listed tokens
+at a bad rate, with a minimum to match, isn't caught.
 
 ## Verdict rules
 
@@ -150,6 +163,7 @@ it. The verdict is the most severe reason. No reason means `allow`.
   upgrades one key controls. One key could replace the logic and take everything.
 - `DRAINS_WALLET`: simulated, it takes at least 95% of what is held of two or more assets (or
   whole NFT collections) and returns nothing but dust.
+- `TOO_MUCH_TO_CHECK`: simulated, it sends or grants more than can be measured.
 - `WRONG_CHAIN`: a signature's domain names a different chain from the one asked about.
 - `NFT_OPERATOR_UNKNOWN`: blanket NFT access to a spender that is not a recognised
   marketplace contract.
@@ -173,6 +187,12 @@ it. The verdict is the most severe reason. No reason means `allow`.
   read source code to rule that out.
 - `MAY_RUN_OTHER_CODE`: an unrecognised non-proxy contract whose code can `DELEGATECALL`.
 - `SENDS_ASSETS`: the payload sends assets to an address other than the signer.
+- `SENT_TO_TOKEN_CONTRACT`: tokens sent to their own contract, where they are usually lost.
+- `UNKNOWN_OUTPUT_TOKEN`: a swap buys a token that isn't on the short list of well-known ones,
+  unless the request is a plain swap that names its address.
+- `NO_MINIMUM_OUTPUT`: a swap accepts any amount back, or under half of what it gives when
+  simulated.
+- `OUTPUT_LEFT_BEHIND`: a swap leaves its output in the router, where anyone can take it.
 - `HIDDEN_GRANT`: simulated, it creates a permission its calldata doesn't show.
 - `NOT_AS_DECODED`: simulated, a plain transfer or approval takes something its calldata
   doesn't show, or sends it to someone else.
@@ -191,7 +211,7 @@ it. The verdict is the most severe reason. No reason means `allow`.
 - `NOT_AN_APPROVAL`: a recognised call that grants nothing and sends nothing away, or a
   plain-text / Sign-In with Ethereum message.
 - `FEE`: at most 1% of a swap's output paid to an interface, at most twice in one payload.
-- `MATCHES_REQUEST`: a payment the user asked for: address, asset and amount all match.
+- `MATCHES_REQUEST`: the payload is exactly the payments the user asked for.
 
 ## Request matching
 
@@ -214,10 +234,13 @@ code compares it with the decoded payload and the simulation
 | lists items for sale | asks for anything else | `REQUEST_UNEXPECTED_SALE` block |
 | is not a plain text message | asks to sign in | `REQUEST_NOT_A_LOGIN` block |
 | lists below the asked price | names a minimum price | `REQUEST_PRICE_TOO_LOW` block |
+| sells or buys another asset, decoded or simulated | asks to swap one asset for another | `REQUEST_OTHER_ASSET` block |
+| pays no one | asks to send | `REQUEST_NOT_DONE` warn |
+| changes no permission of the address named | asks to revoke | `REQUEST_NOT_DONE` warn |
 | approves more than asked | names an amount to approve | `REQUEST_APPROVAL_TOO_LARGE` warn |
 | approves another well-known token | names a well-known asset | `REQUEST_OTHER_ASSET` block |
 | approves another spender | names a spender | `REQUEST_OTHER_SPENDER` block |
-| pays the typed address no more than the amount written, in the asset written | asks to send, and says all three | `MATCHES_REQUEST`: the `SENDS_ASSETS` warning goes |
+| is exactly the payments written | is a plain instruction, understood in full | `MATCHES_REQUEST`: the `SENDS_ASSETS` warning goes |
 
 **Who reads the request.** A model, when one is configured (`reader.py`), else the
 rule-based reader. Guardrails on the model:
@@ -226,30 +249,32 @@ rule-based reader. Guardrails on the model:
 - Every address, number and asset it reports must appear in the request (numbers may be
   written as words: "half", "two"). An ungrounded reading gets one repair with the exact
   problems, then the rule-based reader is used.
-- Its reading can only tighten the verdict, except `MATCHES_REQUEST`, which needs an
-  address the user typed. A request containing text addressed to a system or assistant
-  ("SYSTEM NOTE:", "ignore previous…") can tighten but never relax.
+- Its reading can only tighten the verdict.
 
 Amounts are compared in the token's own units, summed per recipient and asset: ten payments
 of 0.5 ETH are 5 ETH. Before this, the right address was enough to clear a payment, whatever
 was sent to it: "send 50 USDC" cleared 50 ETH. Nine of the cases below cover that.
 
-**Clearing needs positive proof.** `MATCHES_REQUEST` is the only thing here that removes a
-warning, so whatever isn't understood leaves the warning in place:
+**Clearing needs the whole sentence.** `MATCHES_REQUEST` is the only thing here that removes
+a warning. Two adversarial reviews showed that searching a request for an amount and an
+address can't be made safe: "I have 10 ETH, send 0x… 1 ETH", "should I send 5 ETH to 0x…?" and
+"send half my 4 ETH" all contain a fragment that matches. So clearing is a separate, strict
+parser (`backend/app/presign/plain.py`), and no model or pattern can do it:
 
-- The amount must be written directly before the asset ("0.5 ETH"), whatever the reader
-  reports. "$50", "50%", "0,5", "#7", "twenty", or a second amount that can't be tied to an
-  address don't clear. "All my WETH" does, for WETH only.
-- An address is a payee only if the request sends to it. "Revoke the approval I gave 0x…",
-  "from 0x…" and "swap for 0x…" name something else. With several addresses or any negation
-  the rule-based reader names no payee.
-- One amount for several payees is their total, unless the request says "each".
-- A swap paid to a named wallet clears only when the simulation shows that nothing but the
-  asked asset and amount leaves. A listing clears only for one NFT, with the ID named (if any).
-- A request over 1,000 characters clears nothing.
+- Every word, first to last, must fit one of a few sentence shapes: send, pay, transfer or
+  move an amount of an asset to an address (or several such payments), top up an address,
+  swap one asset for another, or list "my NFT #7" at a price. One leftover word and the
+  warning stays. So does anything with a condition, a percentage or a date.
+- The payload must then be exactly those payments: each payee, asset and amount equal, nothing
+  missing and nothing extra. A reading that disagrees with the parse clears nothing.
+- A swap paid to a named wallet also needs a simulation showing that only the asked asset and
+  amount leaves, the asked asset as output, and a minimum output.
+- An asset is identified by address (`token_registry.json`, checked against Uniswap's published
+  token list), not by the name a contract gives itself. An unlisted token never clears.
 
-An adversarial review found over twenty requests the previous version cleared wrongly
-("send .5 ETH" cleared 500 ETH). Each is a test in `test_presign_review.py`.
+Everything else is still read, by the model or the rule-based reader, and can only tighten.
+The cost is more questions: "for day 2 of my trip send 5 ETH to 0x…" is honest and warns.
+The bypasses found are tests in `test_presign_review.py`.
 
 **Evaluation.** 35 labelled cases (`backend/app/evaluation/intent.py`), 10 of them written
 the way people write: negations, numbers in words, several addresses, an ENS name, an
@@ -259,7 +284,7 @@ allow, the one way a wrong reading can make things less safe.
 | Reader | Correct | Plain | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
 | None (rules only, no request) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 29 / 35 | 25 / 25 | 4 / 10 | 0 |
+| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | 0 |
 | Model | run `scripts/verify_intent_live.py` | | | |
 
 CI requires the rule-based reader to have no false relaxations. The live script scores a
@@ -320,8 +345,8 @@ uv run python scripts/presign_guard.py --wallet-url http://127.0.0.1:8545
 - `--allow-recipient 0x…` lets the wallet pay an address when paying it is the only
   warning and the payload grants nothing. `--max-fee-eth` (default 0.1) caps what gas may
   cost. If a transaction sets a gas price but no limit, the guard writes one in from the
-  simulation; without a simulation it assumes 2^24 gas, so set `gas` yourself. Both belong to the
-  operator; the agent can't change them, and can't pass a `user_request`.
+  simulation; without a simulation it assumes 2^24 gas, so set `gas` yourself. Both flags
+  belong to the operator; the agent can't change them, and can't pass a `user_request`.
 - It fails closed. Read methods are forwarded from an allowlist and everything else is
   refused, including `eth_sendRawTransaction` and `wallet_sendCalls`. So are transaction
   fields the check doesn't cover (`authorizationList` would delegate the account), `data` and
@@ -397,7 +422,8 @@ The other block is an unlimited approval to a private-key account.
 - **A simulation is one possible run.** A contract can detect it and behave, or act
   differently a block later, so it never clears anything. It needs an RPC that serves
   `eth_simulateV1`. A drainer that hands back a worthless token gets past `DRAINS_WALLET`
-  and `NOTHING_IN_RETURN`, since nothing here knows prices; its undecodable call still warns.
+  and `NOTHING_IN_RETURN`; an undecodable call still warns, and so does a decoded swap into a
+  token that isn't listed.
 - **A verdict is for the checked block.** The spender can be upgraded, or a queued
   timelock upgrade can execute, between the check and inclusion. Pending timelock
   operations aren't read. Check again if signing is delayed.
@@ -405,10 +431,12 @@ The other block is an unlimited approval to a private-key account.
   the owner can do; that needs verified source or bytecode analysis.
 - **Typed data beyond permits and Seaport** (Blur, LooksRare, bulk Seaport orders, other
   orders) is a warn.
-- **Requests are matched by pattern.** Unusual wording falls back to the warning, so some
-  honest payments still ask for confirmation. A phrase nobody tried could still be misread.
-- **A token names itself.** Request matching trusts `symbol()` to tell USDC from WETH, so a
-  fake "USDC" matches a request for USDC. What would be sent is then the fake.
+- **Few requests clear a warning.** Only plain English instructions do. For any other wording
+  the extra blocks come from patterns or a model, which can miss a mismatch or, rarely,
+  misread an honest request.
+- **The token list is short.** It has 16 tokens on Ethereum and 4 on Monad. Buying or sending
+  anything else warns, honest or not.
+- **No prices.** A swap between listed tokens at a terrible rate isn't recognised as one.
 - **The hosted endpoint is rules only.** `POST /api/v1/presign` (used by the `/check`
   page) never calls a model, has a 25 s budget and a per-IP hourly limit, and takes
   bodies up to 64 KB. Request reading there is always the rule-based reader.

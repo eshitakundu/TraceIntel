@@ -28,7 +28,7 @@ from app.presign.intents import (
     TxInput,
     unlimited,
 )
-from app.presign.outflows import Outflow
+from app.presign.outflows import NATIVE, Outflow
 from app.presign.reads import State, TokenInfo, read_state, read_tokens
 from app.presign.rules import Facts, Reason, Severity, evaluate
 from app.presign.simulation import AssetChange, Simulation, simulate, undeclared
@@ -316,11 +316,16 @@ async def investigate(ctx: ToolContext, granting: list[Facts], read: ChainRead) 
 
 
 def sent_tokens(decoded: Decoded) -> list[str]:
+    """Tokens whose unit a comparison needs: those sent, and those a swap can sell."""
+    sold = [s.token_in for s in decoded.swaps if s.token_in and s.token_in != NATIVE]
     return list(
         dict.fromkeys(
-            f.asset
-            for f in decoded.outflows
-            if f.asset and f.recipient and f.kind in ("token", "token_or_nft")
+            sold[:MAX_INTENTS]
+            + [
+                f.asset
+                for f in decoded.outflows
+                if f.asset and f.recipient and f.kind in ("token", "token_or_nft")
+            ]
         )
     )
 
@@ -394,7 +399,7 @@ async def read_chain(
         extra = undeclared(read.simulation, decoded)
         room = MAX_INTENTS - len(items)
         if len(extra) > room:
-            read.simulation = read.simulation.model_copy(update={"truncated": True})
+            read.simulation = read.simulation.model_copy(update={"overflow": True})
         read.hidden = [
             Facts(pid=f"p{len(items) + i}", intent=intent) for i, intent in enumerate(extra[:room])
         ]
@@ -656,7 +661,7 @@ async def check(
             request,
             labels,
             simulation,
-            chain.native_symbol,
+            chain.chain_id,
         )
     decision, reasons, omitted = evaluate(
         decoded,

@@ -32,7 +32,7 @@ flowchart LR
 2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
 3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
 4. **Compare** with the user's request, when the agent passes it.
-5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; anything undecoded or unreadable → warn, never allow.
+5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; a swap into an unlisted token, or with no minimum output → warn; anything undecoded or unreadable → warn, never allow.
 
 ## Where the model fits, and why it can't make things up
 
@@ -40,7 +40,7 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 
 - **The model reads only the user's words.** It never sees the payload, so injected text in a token name or a typed-data field can't steer it.
 - **Grounded or rejected.** Every address, number and asset in its reading must appear in the request. An invented recipient gets one repair with the exact problem, then the rule-based reader takes over.
-- **It can tighten, not loosen.** The only reading that can relax a verdict is a payment to an address the user literally typed, in the asset and amount they asked for, and a request containing instructions aimed at a system or assistant ("SYSTEM NOTE: …") can never relax anything.
+- **It can tighten, not loosen.** No reading can relax a verdict, by a model or by rules. Only a strict parser can: every word of the request must be understood as a plain instruction ("send 0.5 ETH to 0x…"), and the payload must be exactly that payment, in the real token and not one that borrowed its name.
 - **Code writes every sentence.** Reasons and claims are built from evidence. The optional explanation model only selects claim IDs, through the same validator.
 
 **Does the model earn its place?** 35 labelled request cases, 10 of them paraphrased the way people write (negations, numbers in words, several addresses, an injected instruction):
@@ -48,9 +48,9 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 | Reader | Correct | Plain requests | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
 | No request (rules alone) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 29 / 35 | 25 / 25 | 4 / 10 | **0** |
+| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | **0** |
 
-The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, without a single false relaxation. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 35 cases, with the same measures.
+The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, by catching mismatches the rules miss. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 35 cases, with the same measures.
 
 The web app's agent (which picks investigation tools and writes the briefing) taught the lesson behind this design: on 8 labelled scenarios the rule-based baseline scored 8/8 and the best model 7/8, while every run stayed grounded. A model with nothing to add only adds latency. [Details](docs/model-vs-baseline.md).
 
@@ -119,7 +119,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 ## Evidence it works
 
 - **71 offline evaluation cases in CI** (`make evaluate`): 45 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **283 tests:** 259 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **362 tests:** 338 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 52 allow, 46 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
@@ -128,7 +128,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 - **A verdict is for the checked block.** An upgrade can land between the check and inclusion; pending timelock operations aren't read.
 - **Owner-only code isn't analysed.** "One key owns this contract" is reported, not what the owner can do with it.
 - **The web app checks one transaction, not a wallet.** Wallet-wide scans need an indexer.
-- **No prices.** The check shows what you give and get, not whether the trade is fair.
+- **No prices.** The check shows what you give and get, not whether the trade is fair. A swap into a token outside a short list of well-known ones warns.
 - **Recognition is a registry of 57 contracts**, each linked to the protocol's own docs. Identity is not safety, and the long tail of honest contracts is unknown.
 
 ## Run locally

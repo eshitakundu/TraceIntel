@@ -45,8 +45,14 @@ class Outflow(FrozenModel):
     via: str
 
 
+# Routers older than the sentinels: there, address(1) and address(2) are burn addresses.
+NO_SENTINELS = frozenset({"0xe592427a0aece92de3edee1f18e0157c05861564"})
+
+
 def is_own(recipient: str, owner: str, to: str) -> bool:
-    return recipient in (owner, to, MSG_SENDER, ADDRESS_THIS)
+    if recipient in (owner, to):
+        return True
+    return recipient in (MSG_SENDER, ADDRESS_THIS) and to not in NO_SENTINELS
 
 
 def _word(data: bytes, index: int) -> bytes:

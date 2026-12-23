@@ -33,7 +33,7 @@ Unit tests for every decoder format, outflow source and rule are in `backend/tes
 | Reader | Correct | Plain | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
 | None (rules only, no request) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 29 / 35 | 25 / 25 | 4 / 10 | 0 |
+| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | 0 |
 
 A false relaxation is a warn or block case that came out allow. Most of the rule-based reader's misses are a warning where the label says allow or block, because it names no payee when unsure; one is a tenfold overpayment it blocks where the label says warn. `scripts/verify_intent_live.py` adds the model row.
 

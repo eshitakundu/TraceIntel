@@ -50,9 +50,11 @@ from app.presign.reads import (
     SYMBOL,
 )
 from app.presign.service import PresignReport, check
+from app.presign.simulation import TX_GAS
 
 OWNER = "0x" + "0a" * 20
-TOKEN = "0x" + "70" * 20
+TOKEN = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"  # WETH, so requests can name it
+USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
 SPENDER = "0x" + "5e" * 20
 KEY = "0x" + "e0" * 20
 IMPL = "0x" + "a1" * 20
@@ -196,6 +198,7 @@ def faithful(params: list[Any], tx: dict[str, Any]) -> bool:
         and ours[0]["to"] == tx["to"].lower()
         and ours[0]["input"] == tx["data"]
         and int(ours[0]["value"], 16) == int(tx["value"], 0)
+        and int(ours[0]["gas"], 16) == TX_GAS
         and params[0]["traceTransfers"] is True
         and params[1] == {"blockHash": BLOCK_HASH, "requireCanonical": True}
     )
@@ -327,10 +330,17 @@ def router_swap_with_permit(amount: int, recipient: str = MSG_SENDER) -> TxInput
     return TxInput.model_validate({"from": OWNER, "to": UNIVERSAL_ROUTER, "data": data})
 
 
-def v3_swap(recipient: str = MSG_SENDER) -> bytes:
+def v3_swap(
+    recipient: str = MSG_SENDER,
+    amount: int = 10**18,
+    minimum: int = 3_000 * 10**6,
+    buy: str = USDC,
+) -> bytes:
     """V3_SWAP_EXACT_IN(recipient, amountIn, amountOutMin, path, payerIsUser)."""
+    path = bytes.fromhex(TOKEN[2:]) + (500).to_bytes(3) + bytes.fromhex(buy[2:])
     return encode(
-        ["address", "uint256", "uint256", "bytes", "bool"], [recipient, 10**18, 0, b"", True]
+        ["address", "uint256", "uint256", "bytes", "bool"],
+        [recipient, amount, minimum, path, True],
     )
 
 

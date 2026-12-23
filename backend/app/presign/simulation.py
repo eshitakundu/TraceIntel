@@ -45,9 +45,13 @@ from app.presign.reads import (
 )
 
 SIMULATION_TIMEOUT = 8
-MAX_TOKENS = 12
-MAX_GRANTS = 8
-MAX_LOGS = 2_000
+# Far more than an honest transaction moves or grants, so going over is itself a finding.
+MAX_TOKENS = 48
+MAX_GRANTS = 32
+# Above what TX_GAS can emit (375 gas for the smallest log).
+MAX_LOGS = 50_000
+# Lists of places to look stop growing here; every limit above is lower.
+MAX_LISTED = 200
 # Less than this in native currency is dust, not something given in return.
 DUST = 10**14
 MAX_EVIDENCE = 50_000
@@ -112,6 +116,10 @@ class Simulation(FrozenModel):
     gas_used: int | None = None
     # More assets or permissions were touched than are measured.
     truncated: bool = False
+    # So many assets left or permissions appeared that some could not be measured.
+    overflow: bool = Field(default=False, exclude=True)
+    # Token -> who its logs say received it from the signer, and how much.
+    paid: dict[str, dict[str, int]] = Field(default_factory=dict, exclude=True)
     # Permissions the signer has after the transaction that are larger than before it.
     grants: tuple[Intent, ...] = Field(default=(), exclude=True)
     # Every address that received an asset at any point in the transaction.
@@ -159,6 +167,8 @@ class Touched:
     operators: list[tuple[str, str]] = field(default_factory=list)
     nft_approvals: list[tuple[str, int, str]] = field(default_factory=list)
     recipients: dict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
+    paid: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(dict))
+    sent: list[str] = field(default_factory=list)
     receivers: set[str] = field(default_factory=set)
     truncated: bool = False
 
@@ -168,13 +178,13 @@ def _as_address(word: str) -> str:
 
 
 def _add(items: list[Any], item: Any) -> None:
-    if item not in items:
+    if len(items) < MAX_LISTED and item not in items:
         items.append(item)
 
 
 def read_logs(logs: list[dict[str, Any]], owner: str) -> Touched:
     seen = Touched(truncated=len(logs) > MAX_LOGS)
-    sent: list[str] = []
+    sent = seen.sent
     mentioned: list[str] = []
     for log in logs[:MAX_LOGS]:
         # A contract can emit a log no standard allows. It must not hide the others.
@@ -227,6 +237,9 @@ def _read_log(
             return
         if sender == owner:
             _add(sent, address)
+            if receiver != owner and len(data) == 32:
+                paid = seen.paid[address]
+                paid[receiver] = paid.get(receiver, 0) + int.from_bytes(data)
     if owner not in words:
         return
     if address == PERMIT2:
@@ -250,9 +263,13 @@ def _read_log(
 Probe = tuple[str, str, str | None]
 
 
-def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool]:
+def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool, bool]:
+    """The reads to make, whether anything is left out, and whether what is left out may
+    have been sent or granted by the signer."""
     tokens = [
-        t for t in dict.fromkeys([*seen.tokens, *extra]) if t not in seen.collections | {PERMIT2}
+        t
+        for t in dict.fromkeys([*seen.sent, *extra, *seen.tokens])
+        if t not in seen.collections | {PERMIT2}
     ]
     # balanceOf() on an ERC-721 collection counts the NFTs held.
     collections = list(dict.fromkeys(token for token, _ in seen.nfts))
@@ -267,7 +284,9 @@ def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool]:
     ]
     return (
         probes + grants[:MAX_GRANTS],
-        max(len(tokens), len(collections)) > MAX_TOKENS or len(grants) > MAX_GRANTS,
+        len(tokens) > MAX_TOKENS,
+        max(len(seen.sent), len(collections)) > MAX_TOKENS
+        or max(len(grants), len(seen.nft_approvals)) > MAX_GRANTS,
     )
 
 
@@ -403,7 +422,7 @@ async def _measure(
     seen = read_logs(first["logs"], owner)
     named = [f.asset for f in decoded.outflows if f.asset] + [i.token for i in decoded.intents]
     extra = [*named, *([tx.to.lower()] if tx.data != "0x" else [])]
-    probes, truncated = probes_for(seen, extra)
+    probes, truncated, overflow = probes_for(seen, extra)
     before: list[tuple[int, ...] | None] = []
     after: list[tuple[int, ...] | None] = []
     labels: dict[str, tuple[str | None, int | None]] = {}
@@ -448,6 +467,8 @@ async def _measure(
         ),
         gas_used=int(outcome["gasUsed"], 16),
         truncated=truncated or seen.truncated or unread,
+        overflow=overflow,
+        paid={token: dict(to) for token, to in seen.paid.items()},
         grants=tuple(_grants(probes, before, after, owner)),
         receivers=frozenset(seen.receivers),
     )

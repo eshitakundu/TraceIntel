@@ -103,7 +103,6 @@ def test_blocked_and_warned_payloads_never_reach_the_wallet(method: str, params:
         SAFE | {"input": "0x"},  # data says one thing, input another
         SAFE | {"chainId": "0xa"},
         SAFE | {"value": "10"},  # ten or sixteen?
-        SAFE | {"value": None},
         SAFE | {"gasPrice": hex(10**15), "gas": "0xf4240"},  # a 1,000 ETH fee
         SAFE | {"maxFeePerGas": hex(10**15)},
         {k: v for k, v in SAFE.items() if k != "to"},

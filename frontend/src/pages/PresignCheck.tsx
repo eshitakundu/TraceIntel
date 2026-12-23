@@ -353,7 +353,8 @@ export default function PresignCheck() {
             </label>
             <p className="field-hint">
               Your own words. If the payload does something else, it is blocked.
-              A payment to an address you typed here is no longer a warning.
+              A payment is no longer a warning when it is exactly what a plain
+              instruction here asks for, such as &ldquo;send 0.5 ETH to 0x&hellip;&rdquo;.
             </p>
 
             <div className="form-bottom">
