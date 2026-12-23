@@ -19,6 +19,7 @@ from app.evaluation.presign import (
     USDC,
     ChainState,
     Execution,
+    account_batch,
     approve,
     event,
     known_call,
@@ -40,6 +41,7 @@ from app.presign.intents import (
     decode_typed_data,
     selector,
 )
+from app.presign.rules import payload_reasons
 from app.presign.service import PresignReport
 from eth_abi.abi import encode
 from test_presign_guard import SAFE, Wallet, ask, guarded, raw
@@ -538,7 +540,11 @@ SINGLE = "(address,address,uint24,address,uint256,uint256,uint256,uint160)"
 
 
 def swap(
-    sell: str = TOKEN, buy: str = USDC, amount: int = ETHER, least: int = 3000, to: str = OWNER
+    sell: str = TOKEN,
+    buy: str = USDC,
+    amount: int = ETHER,
+    least: int = 3000 * 10**6,
+    to: str = OWNER,
 ) -> TxInput:
     args = (sell, buy, 500, to, 2**40, amount, least, 0)
     data = selector(f"exactInputSingle({SINGLE})") + encode([SINGLE], [args]).hex()
@@ -553,7 +559,7 @@ def traded(sold: str, amount: int, got: str, received: int) -> Execution:
 
 
 async def test_a_good_swap_is_allowed_with_and_without_a_request() -> None:
-    run = traded(TOKEN, ETHER, USDC, 3100)
+    run = traded(TOKEN, ETHER, USDC, 3100 * 10**6)
     for text in (None, "swap 1 WETH for USDC", "please swap 1 ETH to usdc on uniswap"):
         for simulation in (None, run):
             assert (await judged(swap(), text, simulation)).verdict == "allow"
@@ -596,8 +602,8 @@ LAYOUTS: dict[str, tuple[Any, ...]] = {"bytes": (b"",), "uint256,bytes": (0, b""
     ("tx", "flagged"),
     [
         (v4_buy(0, 0), True),
-        (v4_buy(3000, 0), False),
-        (v4_buy(0, 3000), False),
+        (v4_buy(3000 * 10**6, 0), False),
+        (v4_buy(0, 3000 * 10**6), False),
         (v4_buy(0, 0, "uint256,bytes"), False),  # not a layout known here: no claim
     ],
 )
@@ -616,9 +622,9 @@ async def test_a_token_minimum_does_not_hide_a_bad_price() -> None:
         (swap(buy=OTHER_TOKEN), None),
         (swap(amount=500 * ETHER), None),
         (swap(sell=OTHER_TOKEN), None),
-        (swap(), traded(OTHER_TOKEN, 500 * ETHER, USDC, 3000)),
+        (swap(), traded(OTHER_TOKEN, 500 * ETHER, USDC, 3000 * 10**6)),
         (swap(), traded(TOKEN, ETHER, OTHER_TOKEN, 5)),
-        (swap(), traded(TOKEN, 5 * ETHER, USDC, 3000)),
+        (swap(), traded(TOKEN, 5 * ETHER, USDC, 3000 * 10**6)),
     ],
 )
 async def test_a_swap_is_compared_on_both_sides(tx: TxInput, run: Execution | None) -> None:
@@ -778,3 +784,45 @@ def test_an_allowed_payee_does_not_carry_an_approval(extra: TxInput) -> None:
     both = batch((KEY, 1, "0x"), (TOKEN, 0, extra.data))
     assert "result" in ask(client, "eth_sendTransaction", raw(alone))
     assert "error" in ask(client, "eth_sendTransaction", raw(both))
+
+
+# --- Wrapping: found by running the guard against the real WETH contract ----------------------
+
+
+def wrap(data: str, value: int = 0, to: str = TOKEN) -> TxInput:
+    return TxInput.model_validate({"from": OWNER, "to": to, "data": data, "value": str(value)})
+
+
+UNWRAP = selector("withdraw(uint256)") + f"{ETHER:064x}"
+
+
+@pytest.mark.parametrize("tx", [wrap(selector("deposit()"), 10 * ETHER), wrap(UNWRAP)])
+async def test_wrapping_and_unwrapping_are_allowed(tx: TxInput) -> None:
+    assert (await judged(tx)).verdict == "allow"
+
+
+@pytest.mark.parametrize(
+    "tx",
+    [
+        wrap(selector("deposit()"), ETHER, to=OTHER_TOKEN),
+        wrap(UNWRAP, to=OTHER_TOKEN),
+        wrap(UNWRAP, value=ETHER),
+        wrap(selector("deposit()") + "00", ETHER),
+    ],
+)
+async def test_what_only_looks_like_wrapping_is_not(tx: TxInput) -> None:
+    assert (await judged(tx)).verdict == "warn"
+
+
+async def test_wrapping_is_not_sending() -> None:
+    report = await judged(wrap(selector("deposit()"), ETHER), f"send 1 ETH to {COLD}")
+    assert report.verdict == "warn" and "REQUEST_NOT_DONE" in rules(report)
+
+
+def test_a_wrapper_is_only_one_on_its_own_chain() -> None:
+    # Inside a batch the chain is not checked, so it is not recognised there.
+    nested = decode_transaction_intent(account_batch(wrap(selector("deposit()"), ETHER)))
+    assert nested.partial or nested.status == "unrecognised"
+    decoded = decode_transaction_intent(wrap(selector("deposit()"), ETHER))
+    assert {r.severity for r in payload_reasons(decoded, 1)} == {"allow"}
+    assert "warn" in {r.severity for r in payload_reasons(decoded, 143)}

@@ -40,6 +40,8 @@ from app.presign.intents import (
     selector,
 )
 from app.presign.intents import decode_typed_data as decode_signature
+from app.presign.prices import BTC, FEED_REGISTRY, LATEST_ROUND
+from app.presign.prices import ETH as ETH_FEED
 from app.presign.reads import (
     ALLOWANCE,
     BALANCE_OF,
@@ -181,6 +183,11 @@ class ChainState:
     # owner() answers, and ERC-2535 diamonds (facetAddresses() answers).
     owner: dict[str, str] = field(default_factory=dict)
     diamonds: frozenset[str] = frozenset()
+    # Dollars per whole token by registry base, and how old the answers are. Unlisted: no feed.
+    prices: dict[str, float] = field(
+        default_factory=lambda: {ETH_FEED: 3100.0, BTC: 9e4, USDC: 1.0}
+    )
+    price_age: int = 3600
     # None: the provider does not support eth_simulateV1.
     run: Execution | None = None
 
@@ -242,7 +249,13 @@ def scripted_chain(world: ChainState, payload: dict[str, Any] | None = None) -> 
         elif method == "eth_call":
             data = params[0]["data"]
             to = params[0]["to"].lower()
-            if world.nft and data.startswith(SUPPORTS_ERC721):
+            if to == FEED_REGISTRY and data.startswith(LATEST_ROUND):
+                price = world.prices.get("0x" + data[34:74])
+                if price is None:
+                    return error()
+                answer = (1, int(price * 10**8), 0, NOW - world.price_age, 1)
+                result = "0x" + "".join(word(v)[2:] for v in answer)
+            elif world.nft and data.startswith(SUPPORTS_ERC721):
                 result = word(1)
             elif world.nft and data.startswith(ALLOWANCE):
                 return error()
@@ -258,7 +271,7 @@ def scripted_chain(world: ChainState, payload: dict[str, Any] | None = None) -> 
             elif data.startswith(SYMBOL):
                 result = "0x" + encode(["string"], [world.symbol]).hex()
             elif data.startswith(DECIMALS):
-                result = word(18)
+                result = word(6 if to == USDC else 18)
             elif to in world.code_admin and data.startswith(ADMIN_SELECTOR):
                 if params[0].get("from", "").lower() != world.code_admin[to]:
                     return error()
@@ -492,6 +505,21 @@ def unknown_call(value: int = 0) -> TxInput:
     return TxInput.model_validate(
         {"from": OWNER, "to": SPENDER, "data": "0x4e71d92d", "value": str(value)}
     )
+
+
+def wrap_ether(to: str) -> TxInput:
+    """deposit() with one ETH."""
+    data = selector("deposit()")
+    return TxInput.model_validate({"from": OWNER, "to": to, "data": data, "value": str(ETH)})
+
+
+SOLD_FOR_1000_USDC = Execution(
+    logs=(
+        moved(TOKEN, OWNER, UNIVERSAL_ROUTER, ETH),
+        moved(USDC, UNIVERSAL_ROUTER, OWNER, 1000 * 10**6),
+    ),
+    balances={TOKEN: (5 * ETH, 4 * ETH), USDC: (0, 1000 * 10**6)},
+)
 
 
 def known_call() -> TxInput:
@@ -879,6 +907,34 @@ SIMULATION_SCENARIOS = (
         tx=router_swap_with_permit(ETH),
         verdict="allow",
         absent="NOTHING_IN_RETURN",
+    ),
+    PresignScenario(
+        "swap of a well-known pair that returns a third of its value",
+        ChainState(run=SOLD_FOR_1000_USDC),
+        tx=router_swap_with_permit(ETH),
+        verdict="block",
+        rule="BAD_RATE",
+    ),
+    PresignScenario(
+        "the same swap when the price feed has stopped: nothing is claimed about the rate",
+        ChainState(run=SOLD_FOR_1000_USDC, price_age=48 * 3600),
+        tx=router_swap_with_permit(ETH),
+        verdict="allow",
+        absent="BAD_RATE",
+    ),
+    PresignScenario(
+        "wrapping ETH in the real WETH contract",
+        ChainState(),
+        tx=wrap_ether(TOKEN),
+        verdict="allow",
+        rule="NOT_AN_APPROVAL",
+    ),
+    PresignScenario(
+        "the wrapping call sent to a contract that is not WETH",
+        ChainState(),
+        tx=wrap_ether(OTHER_TOKEN),
+        verdict="warn",
+        rule="UNRECOGNISED_PAYLOAD",
     ),
     PresignScenario(
         "transaction that reverts when simulated",

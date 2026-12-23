@@ -11,6 +11,10 @@ ALL_NATIVE = frozenset().union(*NATIVE_NAMES.values())
 WRAPPED = {1: "weth", 143: "wmon"}
 _LISTED = json.loads(Path(__file__).with_name("token_registry.json").read_text())
 REGISTRY: dict[int, dict[str, str]] = {int(k): v for k, v in _LISTED.items() if k.isdigit()}
+# Only those whose address is listed. Wrapping MON is not recognised for want of a source.
+WRAPPERS = frozenset(
+    REGISTRY[chain][name] for chain, name in WRAPPED.items() if name in REGISTRY[chain]
+)
 # Names that mean one well-known asset, whether or not its address is listed on every chain.
 TICKERS = frozenset(name for listed in REGISTRY.values() for name in listed) | frozenset(
     "usdc usdt dai weth wbtc wsteth steth reth cbeth cbbtc link uni aave mkr ldo usds usde "
@@ -22,6 +26,13 @@ Match = Literal["yes", "no", "unknown"]
 
 def recognised(token: str, chain_id: int) -> bool:
     return token == NATIVE or token in REGISTRY.get(chain_id, {}).values()
+
+
+def listed_name(token: str, chain_id: int) -> str:
+    """The list's own name for a token, never the token's name for itself."""
+    if token == NATIVE:
+        return min(NATIVE_NAMES[chain_id]).upper()
+    return next(k for k, v in REGISTRY[chain_id].items() if v == token).upper()
 
 
 def is_wrapped(token: str | None, chain_id: int) -> bool:

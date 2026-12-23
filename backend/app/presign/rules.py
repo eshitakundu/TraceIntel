@@ -15,9 +15,10 @@ from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
 from app.models.base import FrozenModel
 from app.presign.intents import APPROVAL_SIGNATURES, Decoded, Intent, Listing, unlimited
 from app.presign.outflows import TRANSFERS
+from app.presign.prices import Prices, exchanged
 from app.presign.reads import State
 from app.presign.swaps import Trade, trade
-from app.presign.tokens import REGISTRY, WRAPPED, recognised
+from app.presign.tokens import REGISTRY, WRAPPED, is_wrapped, recognised
 
 if TYPE_CHECKING:
     from app.presign.expectation import RequestCheck
@@ -209,6 +210,16 @@ def payload_reasons(
                 claim_ids=("input",),
             )
         )
+    if decoded.wraps is not None and not is_wrapped(decoded.wraps, chain_id):
+        reasons.append(
+            Reason(
+                rule="UNRECOGNISED_PAYLOAD",
+                severity="warn",
+                text=f"Could not verify: {short(decoded.wraps)} is a wrapped token on another "
+                "chain. On this one it may be any contract, or none.",
+                claim_ids=("input",),
+            )
+        )
     if decoded.domain_chain_id is not None and decoded.domain_chain_id != chain_id:
         reasons.append(
             Reason(
@@ -253,6 +264,10 @@ MAX_FEES = 2
 
 # Rebasing tokens can move a few base units more or less than asked.
 ROUNDING = 10
+# Per cent of what is given. Real trades lose a few per cent to fees, slippage and lagging feeds.
+BAD_RATE = 90
+RUINOUS_RATE = 50
+LOW_MINIMUM = 80
 # The largest share of a transfer that a token may divert and still be called a fee.
 MAX_TRANSFER_FEE = 10
 
@@ -311,6 +326,53 @@ def trade_reasons(
                 )
                 break
     return reasons
+
+
+def price_reasons(
+    decoded: Decoded, chain_id: int, simulation: "Simulation | None", prices: Prices | None
+) -> list[Reason]:
+    """A trade at a bad rate, by Chainlink prices. Silent unless every token has a price."""
+    if prices is None:
+        return []
+    reasons: list[Reason] = []
+    given, got = (prices.value(side) for side in exchanged(simulation))
+    # What goes to someone else on purpose is not part of the rate, and has its own reason.
+    # Native currency sent along with a call that can't be read is part of it.
+    aside = {"fee"} if decoded.status != "unrecognised" else {"fee", "native"}
+    whole = all(f.kind in aside for f in decoded.outflows)
+    if given and got is not None and whole and got * 100 < given * BAD_RATE:
+        reasons.append(
+            Reason(
+                rule="BAD_RATE",
+                severity="block" if decoded.swaps and got * 100 < given * RUINOUS_RATE else "warn",
+                text=f"Simulated now, you give about {dollars(given)} and get about "
+                f"{dollars(got)} back, by Chainlink prices.",
+                claim_ids=("sim", "prices"),
+            )
+        )
+    if decoded.swaps:
+        result = trade_of(decoded, chain_id)
+        most = {t: a for t, a in result.sold.items() if a is not None}
+        least = {t: a for t, a in result.minimum.items() if a is not None}
+        known = len(most) == len(result.sold) and set(least) == result.bought
+        sold = prices.value(most) if known and not result.unreadable else None
+        floor = prices.value(least)
+        # A minimum of zero has its own reason.
+        if sold and floor and floor * 100 < sold * LOW_MINIMUM:
+            reasons.append(
+                Reason(
+                    rule="LOW_MINIMUM_OUTPUT",
+                    severity="warn",
+                    text=f"This swap can sell about {dollars(sold)} and accepts as little as "
+                    f"{dollars(floor)} in return, by Chainlink prices.",
+                    claim_ids=("input", "prices"),
+                )
+            )
+    return reasons
+
+
+def dollars(value: float) -> str:
+    return "under $0.01" if value < 0.01 else f"${value:,.2f}"
 
 
 def is_plain(decoded: Decoded) -> bool:
@@ -682,10 +744,12 @@ def evaluate(
     request: "RequestCheck | None" = None,
     simulation: "Simulation | None" = None,
     hidden: tuple[str, ...] = (),
+    prices: Prices | None = None,
 ) -> tuple[Severity, list[Reason], int]:
     """The verdict, the reasons to show, and how many more there were."""
     reasons = payload_reasons(decoded, chain_id, request)
     reasons += trade_reasons(decoded, chain_id, simulation, request.output_ok if request else set())
+    reasons += price_reasons(decoded, chain_id, simulation, prices)
     reasons += simulation_reasons(decoded, simulation, hidden)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)

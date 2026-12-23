@@ -29,9 +29,11 @@ from app.presign.intents import (
     unlimited,
 )
 from app.presign.outflows import NATIVE, Outflow
+from app.presign.prices import Prices, exchanged, read_prices
 from app.presign.reads import State, TokenInfo, read_state, read_tokens
-from app.presign.rules import Facts, Reason, Severity, evaluate
+from app.presign.rules import Facts, Reason, Severity, dollars, evaluate, trade_of
 from app.presign.simulation import AssetChange, Simulation, simulate, undeclared
+from app.presign.tokens import listed_name
 
 CHECK_TIMEOUT = 20
 # Dating an unknown spender walks past blocks, so tools get more time than a single read.
@@ -272,6 +274,7 @@ class ChainRead:
     state_ids: dict[str, str] = field(default_factory=dict)
     tokens: dict[str, TokenInfo] = field(default_factory=dict)
     simulation: Simulation | None = None
+    prices: Prices | None = None
     # Permissions only the simulation found.
     hidden: list[Facts] = field(default_factory=list)
 
@@ -395,6 +398,7 @@ async def read_chain(
             read.evidence.append(evidence)
 
     await asyncio.gather(states(readable), run(), names())
+    await value_trade(rpc, chain, decoded, read, tag)
     if read.simulation:
         extra = undeclared(read.simulation, decoded)
         room = MAX_INTENTS - len(items)
@@ -410,6 +414,42 @@ async def read_chain(
     if not after or after.get("hash") != block.hash:
         raise BlockMoved
     return read
+
+
+async def value_trade(
+    rpc: RpcClient, chain: Chain, decoded: Decoded, read: ChainRead, tag: Any
+) -> None:
+    """Price both sides of an exchange, when there is one, and say which tokens have no price."""
+    given, got = exchanged(read.simulation)
+    tokens = set(given) | set(got) if given and got else set()
+    if decoded.swaps:
+        found = trade_of(decoded, chain.chain_id)
+        tokens |= set(found.sold) | found.bought
+    if not tokens:
+        return
+    if chain.chain_id != 1:
+        read.gaps.append(f"No prices are read on {chain.name}, so the rate isn't checked.")
+        return
+    prices, evidence = await read_prices(rpc, sorted(tokens), tag, read.block.timestamp)
+    read.prices = prices
+    read.evidence.append(evidence)
+    if unpriced := sorted(tokens - set(prices.per_unit)):
+        read.gaps.append(
+            f"No price for {', '.join(short(t) for t in unpriced[:3])}, so the rate of this "
+            "exchange isn't checked."
+        )
+
+
+def price_claim(prices: Prices, simulation: Simulation | None) -> CitedClaim:
+    given, got = (prices.value(side) for side in exchanged(simulation))
+    each = (f"{listed_name(t, 1)} at {dollars(v)}" for t, v in prices.whole.items())
+    text = f"Chainlink's on-chain feeds price {', '.join(each)}."
+    if given is not None and got is not None:
+        text = (
+            f"By Chainlink prices, you give about {dollars(given)} and get about {dollars(got)}, "
+            "before gas."
+        )
+    return CitedClaim(id="prices", text=text, evidence_ids=("prices",))
 
 
 def outflow_claim(
@@ -599,6 +639,7 @@ async def check(
     tokens: dict[str, TokenInfo] = {}
     simulation: Simulation | None = None
     hidden: list[Facts] = []
+    prices: Prices | None = None
     tx = executable(decoded, payload)
     if tx is not None or any(f.intent.grants or f.intent.may_be_nft for f in items):
         try:
@@ -606,6 +647,7 @@ async def check(
                 read = await read_chain(rpc, chain, decoded, items, tx, at)
             block, checks, gaps, state_ids = read.block, read.checks, read.gaps, read.state_ids
             tokens, simulation, hidden = read.tokens, read.simulation, read.hidden
+            prices = read.prices
             items += hidden
             evidence += read.evidence
             for claim in read.claims:
@@ -630,6 +672,8 @@ async def check(
         catalog.add(listing_claim(decoded.listing))
     if simulation is not None and simulation.status != "unavailable":
         catalog.add(simulation_claim(simulation, chain))
+    if prices is not None and prices.per_unit:
+        catalog.add(price_claim(prices, simulation))
     for facts in items:
         for claim in intent_claims(facts, "input", state_ids.get(facts.pid)):
             catalog.add(claim)
@@ -672,6 +716,7 @@ async def check(
         request_check,
         simulation,
         tuple(f.pid for f in hidden),
+        prices,
     )
     for index, reason in enumerate(reasons):
         support = [catalog.by_id()[c] for c in reason.claim_ids if c in catalog.by_id()]

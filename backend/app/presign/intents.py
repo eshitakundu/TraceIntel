@@ -25,6 +25,7 @@ from app.models.exposure import Quantity
 from app.presign import outflows, swaps
 from app.presign.outflows import TRANSFERS, Outflow
 from app.presign.swaps import Exit, Swap
+from app.presign.tokens import WRAPPERS
 
 # Uniswap's Permit2 is deployed at the same address on every chain it supports.
 PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
@@ -135,6 +136,9 @@ class Decoded(FrozenModel):
     swaps: tuple[Swap, ...] = Field(default=(), max_length=MAX_STEPS)
     exits: tuple[Exit, ...] = Field(default=(), max_length=MAX_STEPS)
     listing: Listing | None = None
+    # The wrapped-native token this payload wraps into or unwraps from. The address means that
+    # on one chain only, so the rules check it against the chain.
+    wraps: Address | None = None
     # The signer would sign bytes whose meaning cannot be shown (a hash or a raw transaction).
     blind: bool = False
     function: str | None = None
@@ -239,10 +243,25 @@ def _with_trades(decoded: Decoded, trades: list[Swap], exits: list[Exit]) -> Dec
 
 def _decode_call(owner: str, to: str, data: str, depth: int, value: int = 0) -> Decoded:
     """One call made by `owner` to `to`, with the native value it sends."""
+    if depth == 0 and to in WRAPPERS and (wrapping := _wrapping(to, data, value)):
+        return wrapping
     decoded = _decode_data(owner, to, data, depth)
     return _with_outflows(
         decoded, outflows.native(value, to, owner, frozenset() if data == "0x" else KNOWN_CONTRACTS)
     )
+
+
+def _wrapping(to: str, data: str, value: int) -> Decoded | None:
+    """deposit() and withdraw(uint256) on the wrapped-native token: the signer gets the same
+    amount back in the other form, and nobody else gets anything."""
+    if data == selector("deposit()"):
+        function, note = "deposit()", "Wraps the native currency sent, one for one"
+    elif data[:10] == selector("withdraw(uint256)") and len(data) == 74 and not value:
+        function, note = "withdraw(uint256)", "Unwraps into native currency, one for one"
+    else:
+        return None
+    note += "; it grants no token permission."
+    return _no_grant(function, note).model_copy(update={"wraps": to})
 
 
 def _decode_data(owner: str, to: str, data: str, depth: int) -> Decoded:

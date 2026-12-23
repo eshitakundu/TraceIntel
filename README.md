@@ -32,7 +32,7 @@ flowchart LR
 2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
 3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
 4. **Compare** with the user's request, when the agent passes it.
-5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; a swap into an unlisted token, or with no minimum output → warn; anything undecoded or unreadable → warn, never allow.
+5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; a swap that returns under half of what it takes, by Chainlink prices → block; a swap into an unlisted token, or with no minimum output → warn; anything undecoded or unreadable → warn, never allow.
 
 ## Where the model fits, and why it can't make things up
 
@@ -118,8 +118,9 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 
 ## Evidence it works
 
-- **71 offline evaluation cases in CI** (`make evaluate`): 45 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **366 tests:** 342 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **75 offline evaluation cases in CI** (`make evaluate`): 49 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
+- **394 tests:** 370 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **With a real signer:** `scripts/verify_guard_anvil.py` puts the guard in front of Anvil on a fork of mainnet and sends 15 requests to the real USDC, WETH and Uniswap contracts. All 15 ended as they should, checked on the chain afterwards.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 52 allow, 46 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. That run predates the swap checks, which turn 13 of those allows into warnings (39 / 59 / 2, derived from the same calldata). Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
@@ -128,7 +129,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 - **A verdict is for the checked block.** An upgrade can land between the check and inclusion; pending timelock operations aren't read.
 - **Owner-only code isn't analysed.** "One key owns this contract" is reported, not what the owner can do with it.
 - **The web app checks one transaction, not a wallet.** Wallet-wide scans need an indexer.
-- **No prices.** The check shows what you give and get, not whether the trade is fair. A swap into a token outside a short list of well-known ones warns.
+- **Few prices.** A bad rate is caught only when Chainlink prices both tokens, on Ethereum. A swap into a token outside a short list of well-known ones warns.
 - **Recognition is a registry of 57 contracts**, each linked to the protocol's own docs. Identity is not safety, and the long tail of honest contracts is unknown.
 
 ## Run locally
@@ -141,7 +142,7 @@ make install
 make backend           # migrations, then localhost:8000
 make frontend          # localhost:5173
 make check             # lint, types, unit tests, build
-make evaluate          # 71 offline evaluation cases
+make evaluate          # 75 offline evaluation cases
 ```
 
 ## Stack
