@@ -38,6 +38,7 @@ from app.presign.tokens import listed_name
 CHECK_TIMEOUT = 20
 # Dating an unknown spender walks past blocks, so tools get more time than a single read.
 TOOL_TIMEOUT = 12
+MAX_INPUT_EVIDENCE = 20_000
 
 
 class BlockRef(FrozenModel):
@@ -604,6 +605,9 @@ async def check(
     `at` checks against that block instead of the latest one."""
     started = time.monotonic()
     catalog = Catalog()
+    submitted = json.dumps(payload, default=str)
+    if len(submitted) > MAX_INPUT_EVIDENCE:
+        submitted = json.dumps({"truncated": submitted[:MAX_INPUT_EVIDENCE]})
     evidence: list[Evidence] = [
         Evidence(
             id="input",
@@ -613,7 +617,7 @@ async def check(
                 "message": "personal_sign message",
             }[decoded.source],
             description="The unsigned payload as submitted",
-            data_json=json.dumps(payload, default=str)[:20_000],
+            data_json=submitted,
         )
     ]
     catalog.add(

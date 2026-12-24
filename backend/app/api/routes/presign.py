@@ -6,10 +6,11 @@ with the rule-based reader here; the MCP server, run by its operator, may use a 
 
 import asyncio
 import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from app.api.protection import trusted_proxy
@@ -69,8 +70,8 @@ async def reserve(request: Request, app: AnalysisService, scope: str) -> None:
         raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
 
 
-@router.post("/presign")
-async def presign(payload: PresignRequest, request: Request) -> dict[str, Any]:
+@router.post("/presign", response_model=dict[str, Any])
+async def presign(payload: PresignRequest, request: Request) -> Response:
     app: AnalysisService = request.app.state.analysis
     await reserve(request, app, "presign-ip")
     rules_only = app.settings.model_copy(
@@ -100,4 +101,5 @@ async def presign(payload: PresignRequest, request: Request) -> dict[str, Any]:
             )
     except TimeoutError as exc:
         raise HTTPException(503, "The chain could not be read in time. Retry.") from exc
-    return report.to_json()
+    # Plain ASCII: the payload can hold half a surrogate pair, which has no UTF-8 form.
+    return Response(json.dumps(report.to_json()), media_type="application/json")

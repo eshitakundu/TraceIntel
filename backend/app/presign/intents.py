@@ -15,6 +15,7 @@ from eth_abi.exceptions import DecodingError
 from eth_utils.crypto import keccak
 from pydantic import Field
 
+from app.agents.catalog import safe_label
 from app.agents.tools import REGISTRY
 from app.blockchain.calldata import decode_calldata
 from app.blockchain.event_decoder import is_unlimited
@@ -353,7 +354,9 @@ def _decode_data(owner: str, to: str, data: str, depth: int) -> Decoded:
         elif signature.startswith("decreaseAllowance"):
             kind, mode, grants = "erc20_decrease", "decrease", False
         else:
-            kind, mode, grants = "erc20_approve", "set", amount > 0
+            # approve(address(0), id) is how an ERC-721 approval is removed.
+            grants = amount > 0 and int(args["spender"], 16) != 0
+            kind, mode = "erc20_approve", "set"
         intent = Intent(
             kind=kind,
             mode=mode,
@@ -449,6 +452,13 @@ ROUTER_V2_NO_GRANT = {0x10: "V4_SWAP", 0x13: "V4_INITIALIZE_POOL"}
 PERMIT_DETAILS = "(address,uint160,uint48,uint48)"
 PERMIT_SINGLE = f"({PERMIT_DETAILS},address,uint256)"
 PERMIT_BATCH = f"({PERMIT_DETAILS}[],address,uint256)"
+# Uniswap's routers and position managers. None of them holds anyone's assets between calls.
+UNISWAP = frozenset(
+    entry["address"]
+    for entries in REGISTRY.values()
+    for entry in entries
+    if entry["name"].startswith("Uniswap") and entry["address"] != PERMIT2
+)
 UNIVERSAL_ROUTERS = {
     entry["address"]: entry["name"]
     for entries in REGISTRY.values()
@@ -466,6 +476,8 @@ def _router_v2(name: str) -> bool:
 # is listed with where its recipient sits in the arguments (an index path), None when the
 # output goes to the caller or stays in the contract, or "v4" for a v4 action plan. They are
 # read only when sent to a published contract: anyone can deploy a function with these names.
+# Two are left out on purpose, so they warn: increaseLiquidity adds the signer's tokens to any
+# position, whoever owns it, and pull leaves them in the router for anyone to take.
 V4_PLAN = "v4"
 NO_GRANT_CALLS: tuple[tuple[str, tuple[int, ...] | str | None], ...] = (
     # SwapRouter02
@@ -493,13 +505,11 @@ NO_GRANT_CALLS: tuple[tuple[str, tuple[int, ...] | str | None], ...] = (
     ("sweepToken(address,uint256,address)", (2,)),
     ("sweepToken(address,uint256)", None),
     ("wrapETH(uint256)", None),
-    ("pull(address,uint256)", None),
     # V3 NonfungiblePositionManager
     (
         "mint((address,address,uint24,int24,int24,uint256,uint256,uint256,uint256,address,uint256))",
         (0, 9),
     ),
-    ("increaseLiquidity((uint256,uint256,uint256,uint256,uint256,uint256))", None),
     ("decreaseLiquidity((uint256,uint128,uint256,uint256,uint256))", None),
     ("collect((uint256,address,uint128,uint128))", (0, 1)),
     ("burn(uint256)", None),
@@ -510,6 +520,8 @@ NO_GRANT_CALLS: tuple[tuple[str, tuple[int, ...] | str | None], ...] = (
     ("initializePool((address,address,uint24,int24,address),uint160)", None),
 )
 ZERO_ADDRESS = "0x" + "00" * 20
+# These send to the address as written; only swaps read address(1) as the caller.
+LITERAL_RECIPIENT = {"mint", "collect", "unwrapWETH9", "sweepToken"}
 V3_SWAP_ROUTER = "0xe592427a0aece92de3edee1f18e0157c05861564"
 NO_GRANT = {selector(sig): (sig, path) for sig, path in NO_GRANT_CALLS}
 TRANSFER_SELECTORS = {selector(sig): sig for sig in TRANSFERS}
@@ -545,6 +557,7 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
         flows: list[Outflow] = []
         skipped: list[str] = []
         recipient: str | None = None
+        trades: list[Swap] = []
         if path == V4_PLAN:
             plan = args[0]
             if name == "modifyLiquidities":
@@ -552,6 +565,7 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
             else:
                 actions, params = args
             flows, skipped = outflows.v4_actions(actions, list(params), owner, to)
+            trades = swaps.v4_positions(actions, list(params))
         elif isinstance(path, tuple):
             value: Any = args
             for index in path:
@@ -562,9 +576,13 @@ def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
             # The first V3 SwapRouter reads address(0) the same way.
             if recipient == ZERO_ADDRESS and (name == "collect" or to == V3_SWAP_ROUTER):
                 recipient = to
-            if not outflows.is_own(recipient, owner, to):
+            own = outflows.is_own(recipient, owner, to)
+            if name in LITERAL_RECIPIENT:
+                own = recipient in (owner, to)
+            if not own:
                 flows.append(Outflow(kind="swap_output", recipient=recipient, via=name))
-        trades, exits = swaps.router_function(name, args, to, recipient)
+        found, exits = swaps.router_function(name, args, to, recipient)
+        trades += found
     except (DecodingError, ValueError, OverflowError, TypeError, IndexError) as exc:
         return _unknown(f"The {name} calldata is malformed ({type(exc).__name__}).", signature)
     if skipped:
@@ -680,6 +698,7 @@ def _router_commands(
             parts.append(_with_outflows(part, flows))
         elif command == ROUTER_SUB_PLAN and depth < MAX_DEPTH:
             sub_commands, sub_inputs = abi_decode(["bytes", "bytes[]"], payload)
+            outflows.check_overlap(sub_inputs, payload)
             parts += _router_commands(owner, router, sub_commands, list(sub_inputs), v2, depth + 1)
         else:
             parts.append(_unknown(f"Universal Router command 0x{command:02x} is not inspected"))
@@ -698,7 +717,9 @@ def _permit2_part(intents: list[Intent]) -> Decoded:
 
 def _universal_router(owner: str, to: str, data: str, depth: int) -> Decoded:
     sig, types = ROUTER_EXECUTES[data[:10]]
-    commands, inputs = abi_decode(types, bytes.fromhex(data[10:]))[:2]
+    raw = bytes.fromhex(data[10:])
+    commands, inputs = abi_decode(types, raw)[:2]
+    outflows.check_overlap(inputs, raw)
     parts = _router_commands(
         owner, to, commands, list(inputs), _router_v2(UNIVERSAL_ROUTERS[to]), depth
     )
@@ -732,6 +753,7 @@ def _account_batch(owner: str, data: str, depth: int) -> Decoded:
         return _unknown(f"Account execute call type 0x{call_type:02x} is not inspected.")
     if len(calls) > MAX_INNER_CALLS:
         return _unknown(f"The batch has more than {MAX_INNER_CALLS} calls.")
+    outflows.check_overlap([inner for _, _, inner in calls], execution)
     parts = [
         _decode_call(owner, target.lower(), "0x" + inner.hex(), depth + 1, int(value))
         for target, value, inner in calls
@@ -755,7 +777,9 @@ def _decode_batch(owner: str, to: str, data: str, depth: int) -> Decoded | None:
     try:
         if head in MULTICALLS:
             sig, types = MULTICALLS[head]
-            calls = abi_decode(types, bytes.fromhex(data[10:]))[-1]
+            raw = bytes.fromhex(data[10:])
+            calls = abi_decode(types, raw)[-1]
+            outflows.check_overlap(calls, raw)
             if len(calls) > MAX_INNER_CALLS:
                 return _unknown(f"The multicall has more than {MAX_INNER_CALLS} calls.", sig)
             return _merge(sig, [_decode_call(owner, to, "0x" + c.hex(), depth + 1) for c in calls])
@@ -820,6 +844,18 @@ def _types_problem(
     return None
 
 
+def _unsigned_domain(domain: dict[str, Any], types: Any) -> str | None:
+    """A domain field that decides where the signature is valid, shown in the domain but left
+    out of its declared type. Signers derive the type themselves when it is not declared."""
+    if not isinstance(types, dict) or "EIP712Domain" not in types:
+        return None
+    declared = {(f["type"], f["name"]) for f in types["EIP712Domain"]}
+    for field in (("uint256", "chainId"), ("address", "verifyingContract")):
+        if field[1] in domain and field not in declared:
+            return field[1]
+    return None
+
+
 MAX_LISTING_ITEMS = 32
 
 
@@ -876,8 +912,9 @@ def decode_message(message: str) -> Decoded:
         return Decoded(source="message", **fields)
 
     # Signers accept 0X, odd digit counts and stray spaces, and sign the bytes. Read it so too.
-    if re.fullmatch(r"\s*0[xX][0-9a-fA-F]+\s*", message):
-        digits = message.strip()[2:]
+    # MetaMask also reads hex without its prefix, so text as long as a hash counts as one.
+    if match := re.fullmatch(r"\s*(?:0[xX]([0-9a-fA-F]+)|([0-9a-fA-F]{64,}))\s*", message):
+        digits = match[1] or match[2]
         message = "0x" + digits.zfill(len(digits) + len(digits) % 2)
     raw: bytes | None = None
     if HEX.fullmatch(message) and len(message) > 2:
@@ -943,6 +980,11 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
             return unknown("Typed data must have object domain and message fields.")
         chain_id = _int(domain["chainId"]) if "chainId" in domain else None
         verifying = _address(domain.get("verifyingContract"))
+        if unsigned := _unsigned_domain(domain, typed.get("types")):
+            return unknown(
+                f"The types field leaves {unsigned} out of the domain, so it is shown but not "
+                "signed."
+            )
         if primary in PERMIT_TYPES:
             problem = _types_problem(typed.get("types"), primary)
             if problem:
@@ -1037,11 +1079,11 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
                         )
                     )
             else:
-                return unknown(f"Permit2 message type {primary} is not recognised.")
+                return unknown("This Permit2 message type is not recognised.")
         else:
             return unknown(
-                f"Typed data of type {primary or 'unknown'} is not a recognised permit. It may "
-                "still authorise transfers (for example a marketplace order)."
+                f"Typed data of type {safe_label(primary) or 'unknown'} is not a recognised permit."
+                " It may still authorise transfers (for example a marketplace order)."
             )
     except (KeyError, TypeError, ValueError) as exc:
         return unknown(f"Typed data is malformed: {exc}.")

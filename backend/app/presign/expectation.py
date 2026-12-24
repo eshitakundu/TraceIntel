@@ -28,7 +28,8 @@ from app.presign import plain
 from app.presign.intents import Decoded, Intent
 from app.presign.outflows import NATIVE
 from app.presign.reads import TokenInfo
-from app.presign.rules import ROUNDING, Reason, is_plain, trade_of, undeclared_losses
+from app.presign.rules import Reason, is_plain, trade_of, undeclared_losses
+from app.presign.simulation import ROUNDING
 from app.presign.tokens import ALL_NATIVE, NATIVE_NAMES, TICKERS, Match, matches
 
 if TYPE_CHECKING:

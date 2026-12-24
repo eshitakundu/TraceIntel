@@ -148,7 +148,7 @@ async def read_state(rpc: RpcClient, intent: Intent, tag: Any, eid: str) -> tupl
                     state.allowance = value
                 else:
                     state.token_to_permit2 = value
-        except (RpcError, ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
+        except (RpcError, ValueError, TypeError, AttributeError, OverflowError, DecodingError):
             # Most ERC-20s have no supportsInterface, so no answer there is not a gap.
             if name != "erc721":
                 state.errors.append(ReadError(name))
@@ -207,7 +207,7 @@ async def read_tokens(
         symbol = decimals = None
         try:
             symbol = decode_label(answers["symbol"])
-        except (ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
+        except (ValueError, TypeError, AttributeError, OverflowError, DecodingError):
             pass
         try:
             value = int(decode_uint(answers["decimals"]))

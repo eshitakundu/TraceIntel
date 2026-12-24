@@ -1,10 +1,19 @@
 """The pre-sign check over HTTP, against the scripted chain the evaluation uses."""
 
+import json
 from typing import Any
 
 import httpx
 from app.config import Settings
-from app.evaluation.presign import KEY, OWNER, ChainState, approve, scripted_chain, transfer
+from app.evaluation.presign import (
+    KEY,
+    OWNER,
+    ChainState,
+    approve,
+    erc2612_permit,
+    scripted_chain,
+    transfer,
+)
 from app.main import create_app
 from fastapi.testclient import TestClient
 
@@ -17,7 +26,8 @@ def post(body: dict[str, Any], world: ChainState | None = None) -> httpx.Respons
         app.state.analysis.client = httpx.AsyncClient(
             transport=scripted_chain(world or ChainState())
         )
-        return client.post("/api/v1/presign", json=body)
+        headers = {"content-type": "application/json"}
+        return client.post("/api/v1/presign", content=json.dumps(body), headers=headers)
 
 
 def tx_body(tx: Any) -> dict[str, Any]:
@@ -58,3 +68,9 @@ def test_missing_payload_and_oversized_body_are_rejected() -> None:
     assert post({"kind": "typed_data", "typed_data": {}}).status_code == 422
     huge = {"kind": "message", "message": "a" * 70_000, "owner": OWNER}
     assert post(huge).status_code == 413
+
+
+def test_text_with_half_a_character_still_gets_a_report() -> None:
+    typed = erc2612_permit(KEY, 5) | {"note": "\ud800"}
+    response = post({"kind": "typed_data", "owner": OWNER, "typed_data": typed})
+    assert response.status_code == 200 and response.json()["verdict"] == "block"

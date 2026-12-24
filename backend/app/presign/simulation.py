@@ -33,7 +33,7 @@ from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.base import FrozenModel
 from app.models.blockchain import Address, Evidence
 from app.models.exposure import Quantity
-from app.presign.intents import PERMIT2, Decoded, Intent, TxInput, unlimited
+from app.presign.intents import PERMIT2, UNISWAP, Decoded, Intent, TxInput, unlimited
 from app.presign.reads import (
     ALLOWANCE,
     BALANCE_OF,
@@ -54,6 +54,8 @@ MAX_LOGS = 50_000
 MAX_LISTED = 200
 # Less than this in native currency is dust, not something given in return.
 DUST = 10**14
+# Rebasing tokens can move a few base units more or less than asked.
+ROUNDING = 10
 MAX_EVIDENCE = 50_000
 # The most gas one Ethereum transaction may use (EIP-7825). A cap also stops a payload from
 # burning the whole simulated block, which would leave none for the reads after it.
@@ -122,6 +124,8 @@ class Simulation(FrozenModel):
     paid: dict[str, dict[str, int]] = Field(default_factory=dict, exclude=True)
     # Permissions the signer has after the transaction that are larger than before it.
     grants: tuple[Intent, ...] = Field(default=(), exclude=True)
+    # A router ends with more of an asset than it started with. Anyone can take it from there.
+    left_in_router: bool = Field(default=False, exclude=True)
     # Every address that received an asset at any point in the transaction.
     receivers: frozenset[str] = Field(default=frozenset(), exclude=True)
 
@@ -170,6 +174,9 @@ class Touched:
     paid: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(dict))
     sent: list[str] = field(default_factory=list)
     receivers: set[str] = field(default_factory=set)
+    # What Uniswap routers received: (token, router) to measure, and net native currency.
+    routed: list[tuple[str, str]] = field(default_factory=list)
+    routed_native: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     truncated: bool = False
 
 
@@ -219,6 +226,9 @@ def _read_log(
     elif head == TRANSFER_BATCH and len(words) == 3:
         sender, receiver = words[1:]
         moved = list(zip(*abi_decode(["uint256[]", "uint256[]"], data), strict=True))
+    # The receiver comes last in a Transfer, and in the Deposit of a wrapped token.
+    if words and words[-1] in UNISWAP and address != NATIVE_LOG:
+        _add(seen.routed, (address, words[-1]))
     if receiver is not None and sender is not None:
         seen.receivers.add(receiver)
         if sender == owner and receiver != owner:
@@ -226,6 +236,8 @@ def _read_log(
         if address == NATIVE_LOG:
             value = int.from_bytes(data)
             seen.native += value * ((receiver == owner) - (sender == owner))
+            seen.routed_native[receiver] += value
+            seen.routed_native[sender] -= value
             return
         if moved:
             seen.collections.add(address)
@@ -259,7 +271,7 @@ def _read_log(
     _add(mentioned, address)
 
 
-# A read placed before and after the transaction: (kind, contract, spender or None).
+# A read placed before and after the transaction: (kind, contract, spender, router or None).
 Probe = tuple[str, str, str | None]
 
 
@@ -276,6 +288,7 @@ def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool, 
     probes: list[Probe] = [
         *(("balance", t, None) for t in tokens[:MAX_TOKENS]),
         *(("count", c, None) for c in collections[:MAX_TOKENS]),
+        *(("router", t, r) for t, r in seen.routed[:MAX_TOKENS]),
     ]
     grants: list[Probe] = [
         *(("allowance", t, s) for t, s in seen.allowances),
@@ -284,7 +297,7 @@ def probes_for(seen: Touched, extra: Iterable[str]) -> tuple[list[Probe], bool, 
     ]
     return (
         probes + grants[:MAX_GRANTS],
-        len(tokens) > MAX_TOKENS,
+        max(len(tokens), len(seen.routed)) > MAX_TOKENS,
         max(len(seen.sent), len(collections)) > MAX_TOKENS
         or max(len(grants), len(seen.nft_approvals)) > MAX_GRANTS,
     )
@@ -295,6 +308,8 @@ def _read_call(probe: Probe, owner: str) -> tuple[str, str]:
     if kind in ("balance", "count"):
         return token, BALANCE_OF + arg(owner)
     assert spender is not None
+    if kind == "router":
+        return token, BALANCE_OF + arg(spender)
     if kind == "allowance":
         return token, ALLOWANCE + arg(owner) + arg(spender)
     if kind == "operator":
@@ -324,7 +339,7 @@ def _label(call: dict[str, Any]) -> str | None:
         return None
     try:
         return decode_label(call["returnData"])
-    except (ValueError, TypeError, KeyError, DecodingError, UnicodeError):
+    except (ValueError, TypeError, KeyError, OverflowError, DecodingError):
         return None
 
 
@@ -471,6 +486,11 @@ async def _measure(
         paid={token: dict(to) for token, to in seen.paid.items()},
         grants=tuple(_grants(probes, before, after, owner)),
         receivers=frozenset(seen.receivers),
+        left_in_router=any(seen.routed_native[r] > DUST for r in UNISWAP)
+        or any(
+            kind == "router" and was and now and now[0] - was[0] > ROUNDING
+            for (kind, _, _), was, now in zip(probes, before, after, strict=True)
+        ),
     )
     evidence = _evidence(
         tx,
@@ -527,7 +547,8 @@ def _changes(
         for (kind, token, _), was, now in zip(probes, before, after, strict=True)
         if kind == "count" and was is not None and now is not None
     }
-    for (token, token_id), units in list(seen.nfts.items())[:32]:
+    # Those that left come first, so incoming noise cannot push them out.
+    for (token, token_id), units in sorted(seen.nfts.items(), key=lambda n: n[1] >= 0)[:32]:
         held, left = counts.get(token, (0, 0))
         if units > 0 and left <= held:
             continue  # only a log says it arrived
@@ -552,7 +573,7 @@ def _grants(
     grants: list[Intent] = []
     for (kind, token, spender), was, now in zip(probes, before, after, strict=True):
         if (
-            kind in ("balance", "count")
+            kind in ("balance", "count", "router")
             or spender is None
             or now is None
             or now[0] <= (was or (0,))[0]

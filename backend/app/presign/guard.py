@@ -30,7 +30,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import Response
 from starlette.routing import Route
 
 from app.presign.intents import (
@@ -343,7 +343,7 @@ class Guard:
             if not HEX.fullmatch(message):
                 message = "0x" + message.encode().hex()
             return [message, params[1]] if index == 0 else [params[0], message]
-        return params
+        return params[:2]
 
     async def _forward(self, rid: Any, method: str, params: Any) -> dict[str, Any]:
         # Rebuilt from the parsed request, so the wallet reads the values that were checked.
@@ -383,28 +383,34 @@ def _error(rid: Any, code: int, message: str, data: Any = None) -> dict[str, Any
     return {"jsonrpc": "2.0", "id": rid, "error": error}
 
 
+def _reply(content: Any, status: int = 200) -> Response:
+    """JSON in plain ASCII. An id or a method name can hold half a surrogate pair, which has no
+    UTF-8 form, and failing here would lose the answers to the rest of a batch."""
+    return Response(json.dumps(content), status, media_type="application/json")
+
+
 def create_guard_app(guard: Guard) -> Starlette:
     async def rpc(request: Request) -> Response:
         # A web page can post to localhost. Browsers attach Origin; agents do not.
         if "origin" in request.headers:
-            return JSONResponse(_error(None, INVALID_REQUEST, "Web pages may not call this."), 403)
+            return _reply(_error(None, INVALID_REQUEST, "Web pages may not call this."), 403)
         if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
-            return JSONResponse(_error(None, INVALID_REQUEST, "Send application/json."), 415)
+            return _reply(_error(None, INVALID_REQUEST, "Send application/json."), 415)
         chunks = bytearray()
         async for chunk in request.stream():
             chunks += chunk
             if len(chunks) > MAX_BODY:
-                return JSONResponse(_error(None, INVALID_REQUEST, "Request too large."), 413)
+                return _reply(_error(None, INVALID_REQUEST, "Request too large."), 413)
         try:
             body = json.loads(bytes(chunks), object_pairs_hook=_unique)
         except (ValueError, RecursionError):
-            return JSONResponse(_error(None, -32700, "Not valid JSON."), 400)
+            return _reply(_error(None, -32700, "Not valid JSON."), 400)
         if not isinstance(body, list):
-            return JSONResponse(await guard.handle(body))
+            return _reply(await guard.handle(body))
         if not 0 < len(body) <= MAX_BATCH:
-            return JSONResponse(_error(None, INVALID_REQUEST, "Batch size not supported."), 400)
+            return _reply(_error(None, INVALID_REQUEST, "Batch size not supported."), 400)
         # In order: a later request in the batch may depend on an earlier one.
-        return JSONResponse([await guard.handle(item) for item in body])
+        return _reply([await guard.handle(item) for item in body])
 
     return Starlette(
         routes=[Route("/", rpc, methods=["POST"])],

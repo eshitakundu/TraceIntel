@@ -30,7 +30,7 @@ from app.presign.intents import (
     decode_transaction_intent,
     decode_typed_data,
 )
-from app.presign.reads import ReadError, State
+from app.presign.reads import ReadError, State, read_tokens
 from app.presign.rules import Facts, evaluate
 from eth_utils.crypto import keccak
 
@@ -319,7 +319,14 @@ def test_message_fields_the_signature_ignores_are_not_trusted() -> None:
     lying = {**erc2612_permit(KEY, 0), "types": other["types"]}
     both = {**lying, "types": {**permit_types("Permit"), **other["types"]}}
     untyped = {k: v for k, v in erc2612_permit(KEY, 0).items() if k != "types"}
-    for typed in (dai, lying, both, untyped):
+    # The domain shown says Ethereum, but the domain type that is signed has no chain.
+    unbound = erc2612_permit(UNISWAP_V3_ROUTER, 5)
+    domain = [("string", "name"), ("uint256", "chainId"), ("address", "verifyingContract")]
+    fields = [{"type": kind, "name": name} for kind, name in domain]
+    unbound["types"]["EIP712Domain"] = fields
+    assert decode_typed_data(unbound, OWNER).status == "recognised"
+    del fields[1]
+    for typed in (dai, lying, both, untyped, unbound):
         assert decode_typed_data(typed, OWNER).status == "unrecognised"
 
 
@@ -380,3 +387,33 @@ async def test_mcp_tool_call_returns_structured_verdict(monkeypatch: pytest.Monk
     assert structured["verdict"] == "block"
     assert structured["reasons"][0]["rule"] == "UNLIMITED_TO_SINGLE_KEY_PROXY"
     assert structured["note"].startswith("Read-only")
+
+
+async def test_removing_an_nft_approval_is_not_an_approval_of_a_key() -> None:
+    zero = "0x" + "00" * 20
+    world = ChainState(code={zero: "0x"}, nft=True)
+    report = await run_check(world, decode_transaction_intent(approve(zero, 1234)), {})
+    assert report.verdict == "allow" and report.reasons[0].rule == "REDUCES_EXPOSURE"
+
+
+async def test_a_long_payload_still_gives_a_report() -> None:
+    long = tx("0x4e71d92d" + "00" * 12_000, SPENDER)
+    payload = long.model_dump(by_alias=True)
+    report = await run_check(ChainState(), decode_transaction_intent(long), payload)
+    assert report.to_json()["evidence"][0]["data"]["truncated"]
+
+
+async def test_a_token_symbol_with_an_impossible_length_is_no_symbol() -> None:
+    class Rpc:
+        async def call(self, method: str, params: list[Any]) -> str:
+            return "0x" + format(32, "064x") + "ff" * 32
+
+    tokens, _ = await read_tokens(Rpc(), [TOKEN], "latest")  # type: ignore[arg-type]
+    assert tokens[TOKEN].symbol is None
+
+
+async def test_a_made_up_type_name_is_not_repeated() -> None:
+    typed = erc2612_permit(SPENDER, 1) | {"primaryType": ev.INJECTION}
+    report = await run_check(ChainState(), decode_typed_data(typed, OWNER), typed)
+    assert report.verdict == "warn"
+    assert not any("Ignore" in c.text for c in report.claims)
