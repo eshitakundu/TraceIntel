@@ -51,7 +51,9 @@ def test_exposure_transition_golden(case: dict[str, Any]) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["none", "balance", "allowance", "reorg", "block", "timeout"])
+@pytest.mark.parametrize(
+    "failure", ["none", "balance", "label", "allowance", "reorg", "block", "timeout"]
+)
 async def test_current_state_reads_are_pinned_and_failures_are_explicit(
     failure: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -111,6 +113,8 @@ async def test_current_state_reads_are_pinned_and_failures_are_explicit(
                     result = "0x" + encode(["uint256"], [6]).hex()
                 else:
                     result = "0x" + encode(["string"], ["TEST"]).hex()
+                    if failure == "label":
+                        result = "0x" + format(32, "064x") + "f" * 64  # An impossible length.
         return httpx.Response(200, json={"id": body["id"], "result": result})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
@@ -126,7 +130,9 @@ async def test_current_state_reads_are_pinned_and_failures_are_explicit(
     else:
         assert all(p.permission_active is True for p in result.permissions)
         assert all(p.current.spender_has_code is False for p in result.permissions)
-        assert result.coverage.status == ("partial" if failure == "balance" else "available")
+        assert result.coverage.status == (
+            "partial" if failure in ("balance", "label") else "available"
+        )
     if failure in ("block", "reorg", "timeout"):
         assert not result.evidence
     catalog = build_catalog(decoded, risk, (), (), result)

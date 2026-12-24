@@ -1,8 +1,14 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from app.main import MAX_MISSED_HEARTBEATS, lease_heartbeat
+from app.models.report import AnalysisJob
+from app.storage.sql_repository import SqlReportRepository
+from app.storage.tables import Base, JobRow
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import create_async_engine
 
 
 class FlakyRepository:
@@ -91,3 +97,36 @@ async def test_unhealthy_idle_worker_still_retries_database() -> None:
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_expired_jobs_from_an_outage_do_not_keep_the_service_unready(tmp_path) -> None:
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/leases.db")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    repository = SqlReportRepository(engine)
+    job = AnalysisJob(
+        id="abandoned",
+        chain="ethereum",
+        transaction_hash="0x" + "a" * 64,
+        status="queued",
+        stage="Queued",
+    )
+    await repository.submit(job, "key")
+    async with repository.sessions.begin() as session:
+        await session.execute(
+            update(JobRow).values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+    analysis = Analysis()
+    analysis.tasks.clear()  # Stopped after the third missed beat; its job row is still queued.
+    state = SimpleNamespace(lease_healthy=False, analysis=analysis)
+    task = asyncio.create_task(lease_heartbeat(state, repository, interval=0.001))
+    try:
+        await asyncio.sleep(0.5)
+        assert state.lease_healthy is True
+        recovered = await repository.get_job(job.id)
+        assert recovered and recovered.status == "failed"
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await engine.dispose()

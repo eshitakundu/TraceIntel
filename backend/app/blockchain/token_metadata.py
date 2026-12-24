@@ -52,7 +52,7 @@ async def enrich_tokens(decoded: DecodedEvidence, rpc: RpcClient, prefix: str) -
                 ),
             )
             return token, symbol, decimals, evidence
-        except (RpcError, ValueError, TypeError, AttributeError, DecodingError, UnicodeError):
+        except (RpcError, ValueError, TypeError, AttributeError, OverflowError, DecodingError):
             return token, None, None, None
 
     results = await asyncio.gather(*(metadata(token) for token in tokens[:12]))

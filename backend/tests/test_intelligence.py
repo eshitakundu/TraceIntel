@@ -3,10 +3,11 @@ from pathlib import Path
 
 import httpx
 import pytest
+from app.agents.tools import ToolContext, spender_profile
 from app.blockchain.chains import chains
 from app.blockchain.contract_inspector import inspect_contract
 from app.blockchain.decoder import decode_transaction
-from app.blockchain.proxy_detector import storage_address
+from app.blockchain.proxy_detector import BEACON_SLOT, IMPLEMENTATION_SLOT, storage_address
 from app.blockchain.rpc_client import RpcClient
 from app.config import Settings
 from app.models.blockchain import Approval, Contract, RawTransaction
@@ -155,3 +156,57 @@ def test_erc721_approval_semantics_use_the_approved_address() -> None:
     cleared = token_zero.model_copy(update={"spender": "0x" + "0" * 40, "amount_raw": "7"})
     risk = evaluate(decoded.model_copy(update={"approvals": (cleared,)}), (contract,))
     assert not any(s.code == "CONTRACT_SPENDER" for s in risk.signals)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kind", "later", "drift"),
+    [
+        ("beacon", "a1", "unchanged"),
+        ("beacon", "b2", "upgraded"),
+        ("delegated", "a1", "unchanged"),
+        ("delegated", "b2", "upgraded"),
+        ("unread slots", "a1", None),
+    ],
+)
+async def test_drift_compares_the_same_implementation_then_and_now(
+    kind: str, later: str, drift: str | None
+) -> None:
+    spender, beacon = "0x" + "1" * 40, "0x" + "be" * 20
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        method, params = body["method"], body["params"]
+        implementation = ("a1" if params[-1] == "0x1" else later) * 20
+        result = "0x"
+        if method == "eth_getCode":
+            result = "0xef0100" + implementation if kind == "delegated" else "0x6000"
+        elif method == "eth_getStorageAt":
+            if kind == "unread slots" and params[-1] == "0x1":
+                return httpx.Response(200, json={"id": body["id"], "error": {"code": -32000}})
+            slot = {"beacon": (BEACON_SLOT, beacon[2:])}.get(
+                kind, (IMPLEMENTATION_SLOT, implementation)
+            )
+            result = "0x" + (slot[1] if params[1] == slot[0] else "").zfill(64)
+        elif params[0]["to"] == beacon:
+            result = "0x" + implementation.zfill(64)
+        return httpx.Response(200, json={"id": body["id"], "result": result})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        rpc = RpcClient(client, "https://rpc.invalid")
+        contract, evidence, _ = await inspect_contract(
+            rpc, client, chains(Settings())["ethereum"], spender, "0x1", "test"
+        )
+        ctx = ToolContext(
+            rpc=rpc,
+            chain_id=1,
+            chain_name="Ethereum",
+            prefix="test",
+            contracts={spender: contract},
+            evidence={e.id: e for e in evidence},
+            spenders={"p0": spender},
+        )
+        result = await spender_profile(ctx, "p0")
+    assert result.facts.get("drift") == drift
+    if drift is None:
+        assert "cannot be verified" in result.claims[-1].text

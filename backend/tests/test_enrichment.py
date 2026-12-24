@@ -57,6 +57,17 @@ async def test_token_metadata_and_unavailable_calls() -> None:
     assert enriched.movements[0].symbol == "USDC"
     assert decoded.movements[0].decimals is None
 
+    def hostile(request: httpx.Request) -> httpx.Response:
+        # The string claims to be 2**256 - 1 bytes long.
+        body = json.loads(request.content)
+        decimals = body["params"][0]["data"] == "0x313ce567"
+        value = "0x" + format(6 if decimals else 32, "064x") + ("" if decimals else "f" * 64)
+        return httpx.Response(200, json={"id": body["id"], "result": value})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(hostile)) as client:
+        enriched = await enrich_tokens(decoded, RpcClient(client, "https://rpc.invalid"), "test")
+    assert enriched.movements[0].symbol is None
+
 
 @pytest.mark.asyncio
 async def test_traces_exclude_reverted_subtrees_and_delegate_value() -> None:

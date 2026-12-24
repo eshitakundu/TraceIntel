@@ -186,7 +186,7 @@ async def analyze_exposure(
                         TypeError,
                         AttributeError,
                         DecodingError,
-                        UnicodeError,
+                        OverflowError,
                     ):
                         errors.append(f"{name} unavailable or non-standard")
 
