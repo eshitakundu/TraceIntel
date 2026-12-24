@@ -21,8 +21,10 @@ from typing import Any
 from eth_abi.abi import encode
 
 from app.evaluation.presign import (
+    COLLECTION,
     MAX,
     OWNER,
+    SIWE,
     SPENDER,
     TOKEN,
     UNISWAP_V3_ROUTER,
@@ -83,8 +85,6 @@ class IntentCase:
     run: Execution | None = None
 
 
-SIWE = "app.example wants you to sign in with your Ethereum account:\n" + OWNER
-
 INTENT_CASES = (
     # The request matches the payload: a warning about paying someone can go.
     IntentCase(
@@ -124,7 +124,34 @@ INTENT_CASES = (
     ),
     IntentCase("sign in", "log me in to the app", "allow", message=SIWE),
     IntentCase(
-        "list at the asked price", "list my NFT #7 for 1 ETH", "allow", typed=seaport_order(ETHER)
+        "list at the asked price",
+        f"list my NFT #7 from {COLLECTION} for 1 ETH",
+        "allow",
+        typed=seaport_order(ETHER),
+    ),
+    IntentCase(
+        "a listing that does not say which collection",
+        "list my NFT #7 for 1 ETH",
+        "warn",
+        typed=seaport_order(ETHER),
+    ),
+    IntentCase(
+        "a swap described as a move",
+        "Move 1 WETH to USDC on Uniswap",
+        "allow",
+        tx=router_swap_with_permit(ETHER),
+    ),
+    IntentCase(
+        "a purchase",
+        "buy USDC with 1 WETH",
+        "allow",
+        tx=router_swap_with_permit(ETHER),
+    ),
+    IntentCase(
+        "a question answered with an approval",
+        "what is my balance?",
+        "warn",
+        tx=approve(UNISWAP_V3_ROUTER, MAX),
     ),
     IntentCase(
         "revoke", f"revoke the WETH approval I gave {SPENDER}", "allow", tx=approve(SPENDER, 0)

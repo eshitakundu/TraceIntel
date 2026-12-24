@@ -599,10 +599,12 @@ async def check(
     settings: Any = None,
     request: str | None = None,
     at: int | None = None,
+    trust_request: bool = True,
 ) -> PresignReport:
     """Check a payload. With `request`, the user's own words are read (by a model when one
     is configured) and compared with the payload; see expectation.py for what that may do.
-    `at` checks against that block instead of the latest one."""
+    `at` checks against that block instead of the latest one. Without `trust_request`, a
+    request from someone who may not be the user can add reasons but never clears one."""
     started = time.monotonic()
     catalog = Catalog()
     submitted = json.dumps(payload, default=str)
@@ -711,6 +713,8 @@ async def check(
             simulation,
             chain.chain_id,
         )
+        if not trust_request:
+            request_check = request_check.tighten_only()
     decision, reasons, omitted = evaluate(
         decoded,
         chain.chain_id,

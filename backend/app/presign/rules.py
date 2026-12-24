@@ -13,7 +13,14 @@ from typing import TYPE_CHECKING, Literal
 from app.agents.catalog import short
 from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
 from app.models.base import FrozenModel
-from app.presign.intents import APPROVAL_SIGNATURES, Decoded, Intent, Listing, unlimited
+from app.presign.intents import (
+    APPROVAL_SIGNATURES,
+    KEY_MESSAGE,
+    Decoded,
+    Intent,
+    Listing,
+    unlimited,
+)
 from app.presign.outflows import TRANSFERS
 from app.presign.prices import Prices, exchanged
 from app.presign.reads import State
@@ -187,7 +194,7 @@ def payload_reasons(
     if decoded.blind:
         reasons.append(
             Reason(
-                rule="BLIND_SIGNATURE",
+                rule="KEY_SIGNATURE" if decoded.function == KEY_MESSAGE else "BLIND_SIGNATURE",
                 severity="block",
                 text=f"Do not sign: {decoded.note}",
                 claim_ids=("input",),
@@ -289,6 +296,13 @@ def trade_reasons(
     def warn(rule: str, text: str) -> None:
         reasons.append(Reason(rule=rule, severity="warn", text=text, claim_ids=("input",)))
 
+    if any(s.position for s in decoded.swaps):
+        warn(
+            "ADDS_LIQUIDITY",
+            "This puts tokens into a liquidity pool. If someone else chose the pool's price or "
+            "its hook contract, they can take most of what you put in, and TraceIntel checks "
+            "neither. Confirm the pool, its price and its hook.",
+        )
     unlisted = sorted(t for t in result.bought if not recognised(t, chain_id) and t not in named)
     if result.unreadable:
         warn("UNKNOWN_OUTPUT_TOKEN", "Could not read which token this swap gives you.")
@@ -328,17 +342,21 @@ def trade_reasons(
 
 
 def price_reasons(
-    decoded: Decoded, chain_id: int, simulation: "Simulation | None", prices: Prices | None
+    decoded: Decoded,
+    chain_id: int,
+    simulation: "Simulation | None",
+    prices: Prices | None,
+    named: frozenset[str] | set[str] = frozenset(),
 ) -> list[Reason]:
-    """A trade at a bad rate, by Chainlink prices. Silent unless every token has a price."""
-    if prices is None:
-        return []
+    """A trade at a bad rate, by Chainlink prices, or a swap whose rate could not be checked."""
+    prices = prices or Prices()
     reasons: list[Reason] = []
     given, got = (prices.value(side) for side in exchanged(simulation))
     # What goes to someone else on purpose is not part of the rate, and has its own reason.
     # Native currency sent along with a call that can't be read is part of it.
     aside = {"fee"} if decoded.status != "unrecognised" else {"fee", "native"}
     whole = all(f.kind in aside for f in decoded.outflows)
+    measured = bool(given) and got is not None and whole
     if given and got is not None and whole and got * 100 < given * BAD_RATE:
         reasons.append(
             Reason(
@@ -365,6 +383,20 @@ def price_reasons(
                     text=f"This swap can sell about {dollars(sold)} and accepts as little as "
                     f"{dollars(floor)} in return, by Chainlink prices.",
                     claim_ids=("input", "prices"),
+                )
+            )
+        # Either what it returned when simulated or the least it accepts shows the rate. A token
+        # that isn't listed never has a price, and has its own reason.
+        listed = all(recognised(t, chain_id) or t in named for t in result.bought)
+        traded = any(not s.position for s in decoded.swaps)
+        if traded and listed and not result.unreadable and not measured and not (sold and floor):
+            reasons.append(
+                Reason(
+                    rule="RATE_NOT_CHECKED",
+                    severity="warn",
+                    text="Could not verify the rate of this swap: there was no price for a token "
+                    "in it, or it could not be simulated. It may return far less than it takes.",
+                    claim_ids=("input",),
                 )
             )
     return reasons
@@ -758,7 +790,9 @@ def evaluate(
     """The verdict, the reasons to show, and how many more there were."""
     reasons = payload_reasons(decoded, chain_id, request)
     reasons += trade_reasons(decoded, chain_id, simulation, request.output_ok if request else set())
-    reasons += price_reasons(decoded, chain_id, simulation, prices)
+    reasons += price_reasons(
+        decoded, chain_id, simulation, prices, request.output_ok if request else frozenset()
+    )
     reasons += simulation_reasons(decoded, simulation, hidden)
     for facts in items:
         reasons += intent_reasons(facts, claims, block_timestamp)

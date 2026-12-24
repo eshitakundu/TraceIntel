@@ -2,7 +2,7 @@
 
 The MCP tools are advice, and an agent that was talked into signing something can also be
 talked out of asking. The guard sits between the agent and the wallet's JSON-RPC endpoint
-(a local signer such as Anvil, Clef or Frame). Every request to sign goes through the same
+(tested with Anvil). Every request to sign goes through the same
 pre-sign check, and only what passes is forwarded, exactly as it was checked.
 
     agent ──eth_sendTransaction──▶ guard ──check──▶ wallet

@@ -8,6 +8,7 @@ from app.config import Settings
 from app.evaluation.presign import (
     KEY,
     OWNER,
+    SIWE,
     ChainState,
     approve,
     erc2612_permit,
@@ -56,11 +57,12 @@ def test_payment_to_another_address_than_requested_is_blocked() -> None:
     assert report["request"]["author"] == "baseline"
 
 
-def test_blind_hash_message_is_blocked_and_text_is_allowed() -> None:
+def test_only_a_standard_login_message_is_allowed() -> None:
     blind = post({"kind": "message", "message": "0x" + "ab" * 32}).json()
     assert blind["verdict"] == "block"
     text = post({"kind": "message", "message": "Sign in to example.org"}).json()
-    assert text["verdict"] == "allow"
+    assert text["verdict"] == "warn"
+    assert post({"kind": "message", "message": SIWE}).json()["verdict"] == "allow"
 
 
 def test_missing_payload_and_oversized_body_are_rejected() -> None:

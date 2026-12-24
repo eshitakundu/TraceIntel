@@ -13,6 +13,7 @@ from app.evaluation.presign import (
     MAX,
     OTHER_TOKEN,
     OWNER,
+    SIWE,
     SPENDER,
     TOKEN,
     UNISWAP_V3_ROUTER,
@@ -32,6 +33,8 @@ from app.evaluation.presign import (
     seaport_order,
     transfer,
     unknown_call,
+    v4_liquidity,
+    v4_mint,
 )
 from app.presign.expectation import baseline_reading
 from app.presign.intents import (
@@ -234,13 +237,17 @@ async def listing(text: str, order: dict[str, Any]) -> PresignReport:
 
 async def test_a_listing_must_offer_what_was_named_at_a_readable_price() -> None:
     order = seaport_order(ETHER)
-    assert (await listing("list my NFT #7 for 1 ETH", order)).verdict == "allow"
-    assert (await listing("list my NFT #8 for 1 ETH", order)).verdict != "allow"
+    named = f"list my NFT #7 from {COLLECTION} for 1 ETH"
+    assert (await listing(named, order)).verdict == "allow"
+    assert (await listing(named.replace("#7", "#8"), order)).verdict != "allow"
+    assert (await listing(named.replace(COLLECTION, OTHER_TOKEN), order)).verdict != "allow"
+    # Every collection has a #7.
+    assert (await listing("list my NFT #7 for 1 ETH", order)).verdict == "warn"
     assert (await listing("list my NFT for 1 week at 10 ETH", order)).verdict != "allow"
     assert (await listing("list my NFT #7 for 1000 USDC", order)).verdict == "warn"
     more = json.loads(json.dumps(order))
     more["message"]["offer"] *= 3
-    assert (await listing("list my NFT #7 for 1 ETH", more)).verdict != "allow"
+    assert (await listing(named, more)).verdict != "allow"
 
 
 def test_approve_and_swap_is_a_swap() -> None:
@@ -385,8 +392,8 @@ def test_oddly_written_hashes_are_still_blind(prefix: str) -> None:
 def test_the_wallet_receives_the_exact_bytes_that_were_checked() -> None:
     wallet = Wallet()
     client, _ = guarded(wallet)
-    assert "result" in ask(client, "personal_sign", "hello", OWNER)
-    assert wallet.asked[0]["params"] == ["0x" + b"hello".hex(), OWNER]
+    assert "result" in ask(client, "personal_sign", SIWE, OWNER)
+    assert wallet.asked[0]["params"] == ["0x" + SIWE.encode().hex(), OWNER]
 
 
 def test_a_nested_payload_does_not_lose_the_rest_of_the_batch() -> None:
@@ -643,10 +650,13 @@ async def test_an_unlisted_output_is_not_confirmed_by_its_own_name() -> None:
     assert report.verdict == "warn" and "MATCHES_REQUEST" not in rules(report)
 
 
-async def test_a_swap_target_named_by_address_is_accepted() -> None:
+async def test_a_swap_target_named_by_address_is_accepted_but_has_no_price() -> None:
     tx = swap(buy=OTHER_TOKEN)
-    assert (await judged(tx, f"swap 1 WETH for {OTHER_TOKEN}")).verdict == "allow"
-    assert (await judged(tx, f"is {OTHER_TOKEN} safe? swap 1 WETH for it")).verdict != "allow"
+    report = await judged(tx, f"swap 1 WETH for {OTHER_TOKEN}")
+    assert report.verdict == "warn" and "UNKNOWN_OUTPUT_TOKEN" not in rules(report)
+    assert "RATE_NOT_CHECKED" in rules(report)
+    report = await judged(tx, f"is {OTHER_TOKEN} safe? swap 1 WETH for it")
+    assert "UNKNOWN_OUTPUT_TOKEN" in rules(report)
 
 
 async def test_a_paid_out_swap_is_cleared_only_for_the_asset_and_amount_asked() -> None:
@@ -891,13 +901,70 @@ async def test_liquidity_that_can_be_lost_is_not_cleared(call: tuple[str, list[A
     assert (await judged(uniswap(POSITIONS, call))).verdict == "warn"
 
 
-@pytest.mark.parametrize(("other", "verdict"), [(OTHER_TOKEN, "warn"), (USDC, "allow")])
-async def test_a_v4_position_is_judged_by_both_of_its_tokens(other: str, verdict: str) -> None:
-    words = [int(TOKEN, 16), int(other, 16), 500, 10, 0, 0, 0, 1, 10**9, 10**9, int(OWNER, 16), 0]
-    plan = encode(["bytes", "bytes[]"], [bytes([0x02]), [b"".join(w.to_bytes(32) for w in words)]])
-    manager = "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e"
-    tx = uniswap(manager, ("modifyLiquidities(bytes,uint256)", [plan, 2**40]))
-    assert (await judged(tx)).verdict == verdict
+V3_MINT = (
+    "mint((address,address,uint24,int24,int24,uint256,uint256,uint256,uint256,address,uint256))"
+)
+
+
+@pytest.mark.parametrize(
+    ("tx", "unlisted"),
+    [
+        (v4_mint(), False),
+        (v4_mint(hook=THIEF), False),
+        (v4_mint(OTHER_TOKEN), True),
+        (v4_liquidity(0x00, 666, 1, 10**9, 10**9, 0), False),  # INCREASE_LIQUIDITY
+        (v4_liquidity(0x04, 666, 10**9, 10**9, 0), False),  # INCREASE_LIQUIDITY_FROM_DELTAS
+        (
+            uniswap(
+                POSITIONS,
+                (V3_MINT, [(TOKEN, USDC, 500, -200, 200, ETHER, 10**9, 0, 0, OWNER, 2**40)]),
+            ),
+            False,
+        ),
+    ],
+)
+async def test_adding_liquidity_always_warns(tx: TxInput, unlisted: bool) -> None:
+    """Whoever set the pool's price, or wrote its hook, can take what is put in."""
+    report = await judged(tx, "add liquidity on uniswap")
+    assert report.verdict == "warn" and "ADDS_LIQUIDITY" in rules(report)
+    assert ("UNKNOWN_OUTPUT_TOKEN" in rules(report)) is unlisted
+    assert not {"RATE_NOT_CHECKED", "NO_MINIMUM_OUTPUT"} & rules(report)
+
+
+@pytest.mark.parametrize("tx", [approve(UNISWAP_V3_ROUTER, ETHER), swap(), transfer(COLD, 1)])
+async def test_a_request_that_was_not_understood_clears_nothing(tx: TxInput) -> None:
+    report = await judged(tx, "what is my balance?")
+    assert report.verdict == "warn" and "REQUEST_NOT_UNDERSTOOD" in rules(report)
+
+
+@pytest.mark.parametrize(
+    ("text", "action"),
+    [
+        ("move 1 WETH to USDC", "swap"),
+        ("send 1 WETH into USDC on uniswap", "swap"),
+        ("buy USDC with 1 WETH", "swap"),
+        ("transfer 1 WETH to my USDC wallet", "send"),
+        ("send 1 WETH to USDC wallet", "send"),
+        ("send 1 WETH to usdc.eth", "send"),
+        (f"send 1 WETH to {COLD}", "send"),
+        ("buy a coffee for $5", "other"),
+    ],
+)
+def test_swaps_are_told_apart_from_payments(text: str, action: str) -> None:
+    assert baseline_reading(text).action == action
+
+
+async def test_a_request_nobody_vouches_for_can_only_tighten() -> None:
+    async def check_(tx: TxInput, text: str, trusted: bool) -> PresignReport:
+        payload = tx.model_dump(by_alias=True)
+        decoded = decode_transaction_intent(tx)
+        return await run_check(ChainState(), decoded, payload, request=text, trust_request=trusted)
+
+    asked = f"send 5 WETH to {COLD}"
+    assert (await check_(transfer(COLD, 5 * ETHER), asked, True)).verdict == "allow"
+    report = await check_(transfer(COLD, 5 * ETHER), asked, False)
+    assert report.verdict == "warn" and "SENDS_ASSETS" in rules(report)
+    assert (await check_(transfer(THIEF, 5 * ETHER), asked, False)).verdict == "block"
 
 
 async def test_incoming_nfts_do_not_hide_the_ones_that_left() -> None:

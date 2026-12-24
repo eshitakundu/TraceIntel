@@ -95,6 +95,21 @@ class RequestCheck:
     # Swap outputs the user named by address, so an unlisted one needs no warning.
     output_ok: set[str] = field(default_factory=set)
 
+    def tighten_only(self) -> "RequestCheck":
+        """The same comparison when nobody vouches for the request: it clears nothing."""
+        reasons = [
+            r.model_copy(
+                update={
+                    "text": "This matches the request the agent passed on. TraceIntel cannot tell "
+                    "whether those are your words: confirm the payment."
+                }
+            )
+            if r.rule == "MATCHES_REQUEST"
+            else r
+            for r in self.reasons
+        ]
+        return RequestCheck(reasons=reasons)
+
 
 # --- Grounding ---------------------------------------------------------------------------
 
@@ -169,18 +184,36 @@ class SwapAsk:
     buy: str | None = None
 
 
+# "Move 1 WETH into USDC" is a trade; "move 1 WETH to my USDC wallet" is a payment.
+KNOWN_ASSET = "(?:" + "|".join(sorted(map(re.escape, TICKERS | ALL_NATIVE), key=len)) + ")"
+MOVE_INTO = (
+    rf"\b(?:send|move|transfer)\b(?P<sell>.{{1,60}}?)\b(?:to|into)\s+(?P<buy>{KNOWN_ASSET})\b"
+    r"(?!\.\w|\s+(?:wallet|account|address|holder|contract|pool))"
+)
+BUY_WITH = (
+    rf"\bbuy\b(?P<buy>.{{0,30}}?\b{KNOWN_ASSET}\b.{{0,10}}?)"
+    r"\b(?:with|using|for)\b(?P<sell>.{1,40})"
+)
+BUY = rf"\bbuy\b[^.!?]{{0,30}}?\b{KNOWN_ASSET}\b"
+
+
 def swap_ask(request: str) -> SwapAsk:
-    match = re.search(
-        r"\b(?:swap|trade|exchange|convert)\b(.{1,60}?)\b(?:for|to|into)\b(.{1,40})",
-        _plain(request),
-        re.I | re.S,
+    text = _plain(request)
+    match = (
+        re.search(
+            r"\b(?:swap|trade|exchange|convert)\b(?P<sell>.{1,60}?)\b(?:for|to|into)\b(?P<buy>.{1,40})",
+            text,
+            re.I | re.S,
+        )
+        or re.search(BUY_WITH, text, re.I | re.S)
+        or re.search(MOVE_INTO, text, re.I | re.S)
     )
     if match is None or NEGATION.search(match.group()):
         return SwapAsk()
-    sell, buy = named_assets(match.group(1)), named_assets(match.group(2))
+    sell, buy = named_assets(match["sell"]), named_assets(match["buy"])
     if len(sell) != 1 or not buy:
         return SwapAsk()
-    amount = written_amount(match.group(1))
+    amount = written_amount(match["sell"])
     exact = amount is not None and amount[1] == sell[0]
     return SwapAsk(sell[0], _decimal(amount[0]) if amount and exact else None, buy[0])
 
@@ -230,7 +263,7 @@ KEYWORDS: tuple[tuple[str, Action], ...] = (
     (r"\brevoke\b|\bremove (?:the |my )?approval", "revoke"),
     (r"\bsign(?:ing)? ?in\b|\blog ?in\b|\blog me in\b|\bconnect\b", "sign_in"),
     (r"\blist\b|\bsell my (?:nft|punk|ape)", "list"),
-    (r"\bswap\b|\btrade\b|\bexchange\b|\bconvert\b", "swap"),
+    (rf"\bswap\b|\btrade\b|\bexchange\b|\bconvert\b|{BUY}", "swap"),
     (r"\bapprove\b|\ballowance\b", "approve"),
     (r"\bsend\b|\bpay\b|\btransfer\b|\bmove\b|\btop up\b|\bsplit\b", "send"),
 )
@@ -299,6 +332,8 @@ def baseline_reading(request: str) -> Expectation:
         if len(hits) > 1 and (match := re.search(step, lowered)):
             hits = [hit for hit in hits if hit[0] != match.start()]
     action: Action = min(hits)[1] if hits else "other"
+    if action == "send" and not ADDRESS.search(text) and re.search(MOVE_INTO, lowered, re.S):
+        action = "swap"
     recipients = _payee(text, action)
     amount, asset = written_amount(text) or (None, None)
     if asset and (match := re.search(rf"(?<![A-Za-z]){asset}\b", text, re.I)):
@@ -483,6 +518,14 @@ def compare(
             "Your request contains text addressed to a system or assistant, so it is not "
             "trusted to clear anything.",
         )
+    acts = paid or decoded.swaps or any(i.grants for i in intents)
+    if asked == "other" and (acts or (simulation is not None and simulation.losses)):
+        add(
+            "REQUEST_NOT_UNDERSTOOD",
+            "warn",
+            "Your request was not read as asking for a payment, a swap or a permission, and this "
+            "payload does one of them. It could not be compared: confirm it is what you want.",
+        )
     if asked == "send" and not paid and decoded.source != "message" and decoded.listing is None:
         add(
             "REQUEST_NOT_DONE",
@@ -630,6 +673,7 @@ def compare(
                 and offer[0].item_type in (2, 3)
                 and offer[0].amount_raw == "1"
                 and offer[0].identifier == exact.nft_id
+                and offer[0].token == exact.collection
             )
     return check
 

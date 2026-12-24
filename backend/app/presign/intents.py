@@ -9,6 +9,7 @@ Anything that is not recognised is reported as such, never guessed.
 import json
 import re
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from eth_abi.abi import decode as abi_decode
 from eth_abi.exceptions import DecodingError
@@ -140,7 +141,8 @@ class Decoded(FrozenModel):
     # The wrapped-native token this payload wraps into or unwraps from. The address means that
     # on one chain only, so the rules check it against the chain.
     wraps: Address | None = None
-    # The signer would sign bytes whose meaning cannot be shown (a hash or a raw transaction).
+    # The signer would sign bytes whose meaning cannot be shown (a hash or a raw transaction),
+    # or text whose signature is itself a key.
     blind: bool = False
     function: str | None = None
     note: str = ""
@@ -178,6 +180,8 @@ PERMIT_TYPES = {
     "PermitWitnessTransferFrom": f"TokenPermissions permitted,{TRANSFER_FIELDS}",
     "PermitBatchWitnessTransferFrom": f"TokenPermissions[] permitted,{TRANSFER_FIELDS}",
 }
+# DAI's own permit, older than EIP-2612: all or nothing, and an expiry of 0 means never.
+DAI_PERMIT = {"Permit": "address holder,address spender,uint256 nonce,uint256 expiry,bool allowed"}
 
 # No real token supply comes near 2**128 raw units, so a larger amount is never a finite limit.
 UNLIMITED_FROM = 2**128
@@ -901,12 +905,45 @@ def _seaport_listing(message: dict[str, Any], signer: str, seaport: str) -> List
 
 # Typed-transaction prefixes (EIP-2718) and RLP list prefixes of a legacy transaction.
 RAW_TX_PREFIXES = (b"\x01", b"\x02", b"\x03", b"\x04")
+# A whole Sign-In with Ethereum message (ERC-4361), first character to last.
 SIWE_MARKER = "wants you to sign in with your Ethereum account"
+SIWE = re.compile(
+    rf"(?:[a-z][a-z0-9+.-]*://)?(?P<domain>[A-Za-z0-9.-]+(?::\d+)?) {SIWE_MARKER}:\n"
+    r"0x[0-9a-fA-F]{40}\n(?:\n[^\n]+\n)?\n{1,2}"
+    r"URI: (?P<uri>\S+)\nVersion: 1\nChain ID: \d+\nNonce: [A-Za-z0-9]{8,}\nIssued At: \S+"
+    r"(?:\nExpiration Time: \S+)?(?:\nNot Before: \S+)?(?:\nRequest ID: [^\n]*)?"
+    r"(?:\nResources:(?:\n- (?!urn:recap:)\S+)*)?\n?"
+)
+# Layer 2 accounts and trading keys made from a signature (zkSync Lite, StarkEx, Immutable X,
+# Loopring): whoever gets the signature gets the account. The wording is each app's own, so this
+# list is not complete, and any other free text warns.
+KEY_MESSAGE = "key-making message"
+KEY_TEXT = re.compile(
+    r"\bonly sign this (?:message|request|key)\b|\baccess (?:zksync|loopring)\b|\bstark ?key\b"
+    r"|\bkey nonce\b|\b(?:derive|generate|create|recover|unlock|reveal)\b.{0,40}"
+    r"\b(?:keys?|keypair|seed)\b",
+    re.I,
+)
+
+
+def _sign_in_problem(text: str) -> str | None:
+    """Why a login message is not a standard one, or None when it is."""
+    match = SIWE.fullmatch(text)
+    if match is None:
+        return "It looks like Sign-In with Ethereum but does not follow the standard"
+    try:
+        host = urlsplit(match["uri"]).netloc
+    except ValueError:
+        host = ""
+    if host.lower() != match["domain"].lower():
+        return "This login names one site and gives the address of another"
+    return None
 
 
 def decode_message(message: str) -> Decoded:
-    """A personal_sign / eth_sign message. Text grants nothing on-chain; a bare 32-byte hash
-    or raw transaction bytes can authorise anything, and the signer cannot see what."""
+    """A personal_sign / eth_sign message. A bare 32-byte hash or raw transaction bytes can
+    authorise anything, and the signer cannot see what. Text grants nothing on-chain, but its
+    signature can be a login, an order or a key, so only a standard login is recognised."""
 
     def result(**fields: Any) -> Decoded:
         return Decoded(source="message", **fields)
@@ -952,7 +989,21 @@ def decode_message(message: str) -> Decoded:
             function="binary message",
             note="The message contains control characters, so it cannot be shown as text.",
         )
+    if KEY_TEXT.search(" ".join(text.split())):
+        return result(
+            status="unrecognised",
+            blind=True,
+            function=KEY_MESSAGE,
+            note="Apps use text like this to make an account's key out of your signature. Whoever "
+            "receives the signature can control that account.",
+        )
     if SIWE_MARKER in text:
+        if problem := _sign_in_problem(text):
+            return result(
+                status="unrecognised",
+                function="unusual login message",
+                note=f"{problem}, so what the signature is for is unknown.",
+            )
         return result(
             status="no_approval",
             function="Sign-In with Ethereum",
@@ -960,9 +1011,10 @@ def decode_message(message: str) -> Decoded:
             "that the site asking is the one you meant to log in to.",
         )
     return result(
-        status="no_approval",
+        status="unrecognised",
         function="text message",
-        note="A plain-text message grants no token permission on-chain.",
+        note="Free text grants no token permission on-chain, but a site can use its signature to "
+        "log in as you, place an order or make a key, and the text does not have to say so.",
     )
 
 
@@ -985,7 +1037,8 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
                 f"The types field leaves {unsigned} out of the domain, so it is shown but not "
                 "signed."
             )
-        if primary in PERMIT_TYPES:
+        dai = primary == "Permit" and not _types_problem(typed.get("types"), primary, DAI_PERMIT)
+        if primary in PERMIT_TYPES and not dai:
             problem = _types_problem(typed.get("types"), primary)
             if problem:
                 return unknown(f"{problem}.")
@@ -1019,7 +1072,25 @@ def decode_typed_data(typed: dict[str, Any], owner: str | None) -> Decoded:
                 truncated=len(listing.offer) > MAX_OUTFLOWS,
             )
         intents: list[Intent] = []
-        if primary == "Permit":
+        if dai:
+            allowed = message["allowed"]
+            if not isinstance(allowed, bool):
+                raise ValueError("allowed must be true or false")
+            intents.append(
+                Intent(
+                    kind="erc20_permit",
+                    mode="set",
+                    target=verifying,
+                    token=verifying,
+                    owner=_address(message["holder"]),
+                    spender=_address(message["spender"]),
+                    amount_raw=str(2**256 - 1 if allowed else 0),
+                    unlimited=allowed,
+                    grants=allowed,
+                    expiration=_int(message["expiry"]) or None,
+                )
+            )
+        elif primary == "Permit":
             amount = _int(message["value"])
             intents.append(
                 Intent(

@@ -124,7 +124,13 @@ def scenarios(wallet: Rpc, guard: Rpc) -> list[dict[str, Any]]:
     send("pay anyone else", pay | {"to": STRANGER}, False, "SENDS_ASSETS")
     send("wrap 10 ETH", call(WETH, "deposit()", value=10 * ETHER), True)
 
-    step("sign a readable message", "personal_sign", ["0x" + b"hello".hex(), SIGNER], True)
+    login = (
+        f"app.example wants you to sign in with your Ethereum account:\n{SIGNER}\n\n"
+        "URI: https://app.example\nVersion: 1\nChain ID: 1\nNonce: 32891756\n"
+        "Issued At: 2026-12-22T10:00:00Z"
+    )
+    step("sign a login message", "personal_sign", ["0x" + login.encode().hex(), SIGNER], True)
+    step("sign free text", "personal_sign", ["0x" + b"hello".hex(), SIGNER], False)
     step("sign a blind hash", "eth_sign", [SIGNER, "0x" + "ab" * 32], False)
     raw = "0x02" + "00" * 40
     step("send a transaction signed elsewhere", "eth_sendRawTransaction", [raw], False)
