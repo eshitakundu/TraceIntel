@@ -25,9 +25,9 @@ Submit:
 
 Poll the returned job ID until complete or failed. Complete jobs include report_id. Stages may finish between polls; the API never fabricates progress percentages.
 
-Errors: 422 invalid hash/network; 404 missing job/report; 413 oversized body; 429 request/queue/daily limit; 503 cache revalidation unavailable. Jobs record pending/not-found transactions, provider failures and timeouts as failed. RPC/provider error bodies and credential-bearing URLs are not exposed.
+Errors: 403 production POST sent to the origin without the proxy token; 422 invalid hash/network; 404 missing job/report; 413 oversized body; 429 request/queue/daily limit; 503 cache revalidation unavailable. Jobs record pending/not-found transactions, provider failures and timeouts as failed. RPC/provider error bodies and credential-bearing URLs are not exposed.
 
-POST bodies require Content-Length and at most 4096 bytes (64 KB for /presign). Default limits: 20 submissions per client/hour, 100 new analyses/day, 20 interpreted analyses/day, two simultaneous pipelines and a queue bounded at 16 tasks. An analysis makes at most five model calls (two planning rounds, a briefing and one repair), each with a 30-second timeout and bounded output. A transaction that is not found refunds its daily reservation. Daily limits are UTC buckets.
+POST bodies require Content-Length and at most 4096 bytes (64 KB for /presign). Default limits: 20 submissions per client/hour, 100 new analyses/day, 20 interpreted analyses/day, two simultaneous pipelines and a queue bounded at 16 tasks. An analysis has at most four model steps (two planning rounds, a briefing and one repair). Each may retry once when the answer is malformed, and each call has a 30-second timeout and bounded output. A transaction that is not found refunds its daily reservation. Daily limits are UTC buckets.
 
 Production writes require the private proxy token at the origin; the public Worker supplies it. The Worker forwards Cloudflare's client IP and replaces caller-supplied identity headers. Direct origin users cannot bypass the public request budget without the token.
 
@@ -64,4 +64,4 @@ Schema 1.1.0+ reports include exposure: permissions (each with the granting `own
 }
 ```
 
-`kind` is `transaction` (needs `tx`), `typed_data` (needs `owner` and `typed_data`, EIP-712 JSON) or `message` (needs `message`, text or 0x-hex). `user_request` is optional. The answer is the report described in [the pre-sign design](presign.md#output), returned directly, not as a job. For transactions, `simulation` lists the signer's measured balance changes. No model is called: the request is read by the rule-based reader. Each client gets 60 checks an hour by default; a check that cannot finish in 25 seconds returns 503. 422 for a missing or malformed payload, 413 above 64 KB.
+`kind` is `transaction` (needs `tx`), `typed_data` (needs `owner` and `typed_data`, EIP-712 JSON) or `message` (needs `message`, text or 0x-hex). `user_request` is optional, up to 500 characters. The answer is the report described in [the pre-sign design](presign.md#output), returned directly, not as a job. For transactions, `simulation` lists the signer's measured balance changes. No model is called: the request is read by the rule-based reader. Each client gets 60 checks an hour by default (three times `TRACEINTEL_REQUESTS_PER_HOUR`); a check that cannot finish in 25 seconds returns 503. 422 for a missing or malformed payload, 413 above 64 KB.

@@ -94,6 +94,6 @@ Every report stores the run: each plan, every requested call (accepted or reject
 ## Known limitations
 
 - Drift detection needs approval-block state. Free Monad RPCs keep about two weeks, so older Monad approvals are reported as unverifiable.
-- `upgrade_control` covers EIP-1967 admins, beacons and admins fixed in proxy code. UUPS authority inside the implementation is reported as undetermined.
+- `upgrade_control` covers EIP-1967 admins, beacons and admins fixed in proxy code. For UUPS proxies and diamonds it assumes `owner()` controls upgrades and says so; without an `owner()`, the authority is reported as undetermined.
 - The known-spender registry only lists addresses from official sources, so the long tail of spenders stays unknown. An address match identifies a contract; it never implies safety.
 - The agent explains one transaction's permissions. It does not scan a whole wallet; that needs an indexer.

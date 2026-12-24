@@ -1,15 +1,16 @@
 # Model vs baseline: why rules decide
 
 TraceIntel can write its advice two ways: with a model (planner and reporter through
-OpenRouter), or with fixed rules over the same evidence (the baseline). Both are held to
+OpenRouter or NVIDIA NIM), or with fixed rules over the same evidence (the baseline). Both are held to
 the same grounding validator. This note explains why the baseline makes the decisions and
 what the model is still for.
 
 ## What the runs show
 
 `scripts/verify_nooa_live.py` runs the 8 labelled agent scenarios with a real model and
-with the baseline. The chain is scripted, so only the model varies. Full table in the
-[README](../README.md#live-model-vs-baseline). The runs that matter here:
+with the baseline. The chain is scripted, so only the model varies. Every run is in
+[`evals/results/`](../evals/results/) as `live-*.json`. In the three not shown here, no model
+answer was usable and the baseline wrote every briefing. The runs that matter:
 
 | Writer | Correct advice | Written by the model | Median time |
 | --- | --- | --- | --- |
@@ -25,8 +26,8 @@ Two lessons:
 
 - **Reasoning models need reasoning off for this job.** The planner and reporter ask for a
   small structured answer (a few tool calls, or a few claim IDs). With reasoning on, the
-  model spent the token budget thinking and the answer was cut off, so the format check
-  failed and the baseline took over every time. Switching it off (NIM's
+  model spent the token budget thinking and the answer was cut off, so it failed the
+  format check (once, the evidence check) and the baseline took over every time. Switching it off (NIM's
   `enable_thinking: false`) let Nemotron Super write 7 of 8 briefings.
 - **Grounded is not the same as right.** Nemotron Ultra cited real evidence in all 8
   briefings and still gave the wrong advice in 6. The validator can prove a claim is
@@ -42,11 +43,12 @@ Two lessons:
    router costs one transaction. A writer that cites real evidence every time and is still
    right only 2 times in 8 (Nemotron Ultra) can't be the one that decides.
 3. **Speed and uptime.** The baseline answers in well under a second, offline. Hosted
-   models took 9 to 124 seconds per scenario, and some timed out on the free tier.
+   models took a median of 9 to 124 seconds per scenario, and some timed out on the free tier.
 4. **Same state, same answer.** An agent or an auditor needs the verdict to repeat for the
    same chain state. Sampling makes a model's verdict vary between runs.
 
-That is why the pre-sign check has no model in the verdict at all. The agent calling it is
+That is why fixed rules give every pre-sign verdict. A model may read the user's request into
+fields that the rules compare, which can only tighten the verdict. The agent calling it is
 already a model, so it gets structured evidence in about a second and decides how to word
 it. `explain: true` is opt-in, and even then the model only picks claim IDs and can't
 change the verdict.
@@ -56,6 +58,8 @@ change the verdict.
 - **Choosing what to look at** when the tool budget is tight. Code enforces the budget and
   the order of prerequisites, so a bad plan can only make an investigation thinner. It
   can't make one wrong.
+- **Reading the user's request** before signing, which rules do poorly when it isn't plainly
+  worded ([request matching](presign.md#request-matching)).
 - **Turning cited claims into a briefing a person can read.** The validator rejects
   anything it can't trace to evidence, and the baseline takes over after one failed repair.
 
@@ -63,7 +67,7 @@ change the verdict.
 
 A model can beat the baseline only on cases the rules can't settle. The clearest one is a
 spender no registry lists, where the honest rule-based answer is "unknown". In the live
-scoreboard that is still the largest source of warnings (27 of 100 mainnet transactions).
+scoreboard that is still the largest source of warnings (26 of 100 mainnet transactions).
 Settling those needs new evidence: verified source code, the protocol's own deployment
 files, how long the contract has been in use. Then the test would be a set of such
 spenders labelled by people, scored on whether model + tools resolves them with no
@@ -81,5 +85,5 @@ PYTHONPATH=backend uv run python scripts/verify_nooa_live.py
 ```
 
 Results are written to `evals/results/live-<provider>_<model>.json`. The NIM runs are from
-26 Nov 2026 and the OpenRouter runs from 28 Oct 2026. Rerun them before quoting numbers
+25 Nov 2026 and the OpenRouter runs from 28 Oct 2026 (UTC). Rerun them before quoting numbers
 for a different model.

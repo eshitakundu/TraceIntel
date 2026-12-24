@@ -86,4 +86,4 @@ Keep one configured API instance/worker. Process-owned leases protect temporary 
 
 Back up PostgreSQL before migrations. Initial adoption of lease migration 0002 from an older unleased deployment requires draining old work. Set provider spending limits independently of application job limits.
 
-`compose.yml` remains useful for local Docker/PostgreSQL integration. It binds the API to loopback and requires database settings in the ignored root environment file. Caddy is not part of the deployment.
+`compose.yml` remains useful for local Docker/PostgreSQL integration. It binds the API to loopback, runs it as `production`, and requires PostgreSQL settings and a `TRACEINTEL_PROXY_TOKEN` in the ignored root environment file. Caddy is not part of the deployment.

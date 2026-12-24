@@ -17,8 +17,10 @@ flowchart TD
     X --> A[Agent: investigate, then brief<br/>see agents.md]
   end
   Pipeline --> RPC[Ethereum / Monad JSON-RPC]
-  A --> LLM[OpenRouter via NOOA]
+  A --> LLM[OpenRouter or NVIDIA NIM via NOOA]
 ```
+
+The pre-sign check is a separate, shorter path: decode, simulate, read the chain, apply fixed rules. It creates no job or report, and is served by `POST /api/v1/presign`, the MCP server and the signing guard ([design](presign.md)). The rest of this page is about the analysis pipeline.
 
 ## Evidence boundary
 
@@ -54,4 +56,4 @@ Cloudflare serves traceintel.eshita.dev and proxies API requests to a Render Doc
 
 ## Interface references
 
-[Desktop workspace](screenshots/landing.png), [mobile workspace](screenshots/landing-mobile.png), [report](screenshots/exposure-dashboard.png), [mobile report](screenshots/exposure-mobile.png) and [pre-sign check](screenshots/presign-check.png) are captured by the browser suite.
+[Desktop workspace](screenshots/landing.png), [mobile workspace](screenshots/landing-mobile.png), [report](screenshots/exposure-dashboard.png), [mobile report](screenshots/exposure-mobile.png), [pre-sign check](screenshots/presign-check.png) and [simulated transaction](screenshots/presign-simulation.png) are captured by the browser suite.

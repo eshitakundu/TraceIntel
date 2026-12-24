@@ -1,6 +1,6 @@
 """Opt-in live agent evaluation against a real model (charges apply).
 
-Runs every labelled scenario with the configured OpenRouter model as planner and
+Runs every labelled scenario with the configured model as planner and
 reporter. The on-chain world is scripted, so only the model varies between runs.
 Reports advice accuracy against the labels next to the rule-based baseline, plus
 grounding, repairs, model calls and latency. Results are written to evals/results/.

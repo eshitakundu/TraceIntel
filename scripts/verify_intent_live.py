@@ -24,8 +24,11 @@ from app.evaluation.intent import INTENT_CASES, run_intent_case, summarise
 
 async def main() -> None:
     settings = Settings()
-    if not settings.llm_api_key:
-        raise SystemExit("Set OPENROUTER_API_KEY (or LLM_PROVIDER=nvidia_nim and NVIDIA_API_KEY).")
+    if not settings.llm_enabled:
+        raise SystemExit(
+            "Set OPENROUTER_API_KEY and OPENROUTER_MODEL, or LLM_PROVIDER=nvidia_nim with "
+            "NVIDIA_API_KEY and NVIDIA_MODEL, to run the live evaluation."
+        )
     runs: dict[str, list[dict[str, object]]] = {"without_request": [], "baseline": [], "model": []}
     for case in INTENT_CASES:
         runs["without_request"].append((await run_intent_case(case, use_request=False))[0])
