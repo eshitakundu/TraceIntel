@@ -290,7 +290,7 @@ pre {
   margin-top: 28px;
   border-color: var(--line-2);
 }
-.live-analysis > .hash {
+.document.live-analysis > .hash {
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -303,6 +303,10 @@ pre {
 }
 .live-analysis .stage-list {
   max-width: 760px;
+}
+.live-analysis .stage-list .current .keycap {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
 }
 .live-analysis .stage-list .done .keycap {
   color: #14624f;
@@ -361,7 +365,7 @@ pre {
   border-radius: 12px;
   font-size: 11px;
   color: var(--ink-3);
-  opacity: 0.55;
+  opacity: 0.65;
   transition:
     --key-lift 0.25s var(--ease-spring),
     opacity 0.4s,

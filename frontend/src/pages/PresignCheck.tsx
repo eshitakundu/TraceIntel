@@ -152,6 +152,14 @@ export default function PresignCheck() {
     }
   }
 
+  // A verdict only holds for the exact payload that was checked.
+  function clearResult() {
+    pending.current?.abort();
+    setBusy(false);
+    setError("");
+    setReport(null);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const body = build();
@@ -226,7 +234,7 @@ export default function PresignCheck() {
               ))}
             </ul>
           </div>
-          <form onSubmit={submit} aria-busy={busy}>
+          <form onSubmit={submit} onChange={clearResult} aria-busy={busy}>
             <fieldset className="presign-kinds" disabled={busy}>
               <legend>What is being signed</legend>
               {kinds.map((item) => (

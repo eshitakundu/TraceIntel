@@ -336,7 +336,7 @@ body:has(.home-hero) main {
   gap: 10px;
 }
 .case-file dt {
-  color: #69737e;
+  color: #596571;
 }
 .case-file dd {
   overflow-wrap: anywhere;
@@ -915,7 +915,7 @@ body:has(.home-hero) .sample {
   box-shadow: none;
 }
 .risk-ledger li:nth-child(2) .ledger-signal {
-  color: var(--amber);
+  color: #b64d22;
 }
 .risk-ledger li:nth-child(3) .ledger-signal {
   color: var(--lime-2);

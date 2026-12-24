@@ -31,6 +31,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       try {
         const body = await response.json();
         if (typeof body.detail === "string") message = body.detail;
+        // Validation errors arrive as a list, each with its own message.
+        else if (typeof body.detail?.[0]?.msg === "string")
+          message = body.detail[0].msg;
       } catch {
         /* Preserve status when a gateway returns HTML. */
       }
@@ -53,8 +56,22 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     clearTimeout(timeout);
   }
 }
+
+/** Reads are safe to repeat, so a brief gateway failure does not end the page. */
+async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
+  for (const delay of [1000, 3000, 8000, 15000]) {
+    try {
+      return await request<T>(path, { signal });
+    } catch (error) {
+      if (signal?.aborted || !isTemporaryApiError(error)) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    signal?.throwIfAborted();
+  }
+  return request<T>(path, { signal });
+}
 export const getChains = (signal?: AbortSignal) =>
-  request<Chain[]>("/chains", { signal });
+  read<Chain[]>("/chains", signal);
 export const submitAnalysis = (
   chain: string,
   transaction_hash: string,
@@ -67,9 +84,9 @@ export const submitAnalysis = (
     body: JSON.stringify({ chain, transaction_hash }),
   });
 export const getJob = (id: string, signal?: AbortSignal) =>
-  request<Job>("/analyses/" + encodeURIComponent(id), { signal });
+  read<Job>("/analyses/" + encodeURIComponent(id), signal);
 export const getReport = (id: string, signal?: AbortSignal) =>
-  request<Report>("/reports/" + encodeURIComponent(id), { signal });
+  read<Report>("/reports/" + encodeURIComponent(id), signal);
 export const checkBeforeSigning = (
   body: PresignRequest,
   signal?: AbortSignal,

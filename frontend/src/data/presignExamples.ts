@@ -2,7 +2,7 @@ import type { PayloadKind, UnsignedTx, Verdict } from "../types/presign";
 
 /** Payloads that show each kind of verdict on Ethereum mainnet. The signer and the
  * private-key spender are placeholder addresses; the contracts are real. The simulated
- * example wraps ETH from an exchange's public wallet, which holds a balance to measure. */
+ * example stakes ETH from an exchange's public wallet, which holds a balance to measure. */
 export interface PresignExample {
   key: string;
   label: string;
@@ -58,8 +58,8 @@ export const presignExamples: PresignExample[] = [
     kind: "transaction",
     tx: {
       from: "0x28c6c06298d514db089934071355e5743bf21d60",
-      to: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-      data: "0xd0e30db0",
+      to: "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+      data: "0xa1903eab0000000000000000000000000000000000000000000000000000000000000000",
       value: "10000000000000000",
     },
   },

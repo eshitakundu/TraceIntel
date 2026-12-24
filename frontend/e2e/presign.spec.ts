@@ -41,6 +41,22 @@ test("an example runs the check and shows the verdict, reasons and evidence", as
   ).toBeVisible();
 });
 
+test("editing the payload clears a verdict that no longer applies", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/presign", (route) =>
+    route.fulfill({ json: mismatch }),
+  );
+  await page.goto("/check");
+  await page
+    .getByRole("button", { name: /Pays someone other than you asked/ })
+    .click();
+  const result = page.getByRole("region", { name: "Result" });
+  await expect(result.getByText("Block", { exact: true })).toBeVisible();
+  await page.getByLabel("To", { exact: true }).fill("0x" + "b".repeat(40));
+  await expect(result.getByText("The verdict appears here.")).toBeVisible();
+});
+
 test("invalid input is explained before anything is sent", async ({ page }) => {
   let posts = 0;
   await page.route("**/api/v1/presign", (route) => {
@@ -84,7 +100,7 @@ test("a simulated transaction shows what leaves and enters the wallet", async ({
   const panel = page.getByRole("region", { name: "If you sign it now" });
   await expect(panel.getByRole("listitem")).toHaveText([
     /You send.*−0\.01 ETH/,
-    /You receive.*\+0\.01 WETH.*0xc02a…6cc2/,
+    /You receive.*\+0\.01 stETH.*0xae7a…fe84/,
   ]);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({

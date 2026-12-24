@@ -13,7 +13,7 @@ function recordedReport(
   id: Exclude<SavedExampleId, "live" | "approval">,
   chain: string,
   explorerUrl: string,
-  transaction: Partial<Transaction> & Pick<Transaction, "hash">,
+  transaction: Omit<Transaction, "arguments_json" | "evidence_ids">,
 ): Report {
   const report = structuredClone(approval) as Report;
   report.id = "saved-" + id;
@@ -22,11 +22,7 @@ function recordedReport(
   report.explorer_url = explorerUrl;
   report.exposure = null;
   report.decoded = {
-    transaction: {
-      ...report.decoded.transaction,
-      ...transaction,
-      evidence_ids: [],
-    },
+    transaction: { ...transaction, arguments_json: null, evidence_ids: [] },
     movements: [],
     approvals: [],
     evidence: [],
@@ -98,11 +94,20 @@ const reports: Record<SavedExampleId, Report> = {
       sender: "0x6f49a8f621353f12378d0046e7d7e4b9b249dc9e",
       recipient: "0x0000000000000000000000000000000000001000",
       created_contract: null,
+      nonce: 71833991,
+      value_wei: "18000000000000000000",
+      gas_used: 0,
+      gas_price_wei: "0",
+      gas_fee_wei: "0",
       block_number: 105536115,
+      block_hash:
+        "0x23ac62d920998eaa0f622fed6251869d90f0cb6169497db3524874e5406ad7e3",
       timestamp: 1789627186,
       status: "success",
       function: null,
       selector: "0x791bdcf3",
+      calldata:
+        "0x791bdcf30000000000000000000000009e7316c70cd48a89cde17fb724c508f1d51e145b",
     },
   ),
 };

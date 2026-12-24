@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, submitAnalysis } from "./analysis";
+import { ApiError, getJob, submitAnalysis } from "./analysis";
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -36,6 +36,35 @@ it("times out a stuck submission without replaying it", async () => {
   expect((await outcome).message).toContain("timed out");
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(vi.getTimerCount()).toBe(0);
+});
+it("retries a read through a brief gateway failure, but not a real error", async () => {
+  vi.useFakeTimers();
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(new Response("", { status: 502 }))
+    .mockResolvedValueOnce(Response.json({ id: "job" }))
+    .mockResolvedValueOnce(
+      Response.json({ detail: "Analysis not found." }, { status: 404 }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const job = getJob("job");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await job).toEqual({ id: "job" });
+  await expect(getJob("job")).rejects.toMatchObject({ status: 404 });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+it("shows the first message of a validation error list", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ detail: [{ msg: "Too long" }] }, { status: 422 }),
+      ),
+  );
+  await expect(submitAnalysis("ethereum", "0x")).rejects.toMatchObject({
+    message: "Too long",
+  });
 });
 it("preserves actionable request errors", async () => {
   vi.stubGlobal(

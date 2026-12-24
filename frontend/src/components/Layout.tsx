@@ -3,11 +3,26 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { useHealth } from "../hooks/useHealth";
 
+const titles: Record<string, string> = {
+  check: "Pre-sign check",
+  methodology: "Methodology",
+  architecture: "Architecture",
+  reports: "Transaction report",
+  analysis: "Analysis",
+  demo: "Recorded analysis",
+};
+
 export default function Layout() {
   const readiness = useHealth();
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    const section = pathname.split("/")[1];
+    document.title = section
+      ? (titles[section] ?? "Page not found") + " | TraceIntel"
+      : "TraceIntel | On-Chain Exposure Intelligence";
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (target) target.scrollIntoView();
+    else window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [pathname]);
   return (
     <div className="app">
