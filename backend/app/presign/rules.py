@@ -17,6 +17,7 @@ from app.presign.intents import APPROVAL_SIGNATURES, Decoded, Intent, Listing, u
 from app.presign.outflows import TRANSFERS
 from app.presign.prices import Prices, exchanged
 from app.presign.reads import State
+from app.presign.simulation import ROUNDING
 from app.presign.swaps import Trade, trade
 from app.presign.tokens import REGISTRY, WRAPPED, is_wrapped, recognised
 
@@ -262,8 +263,6 @@ PLAIN_CALLS = frozenset(TRANSFERS) | APPROVAL_SIGNATURES
 MAX_FEES = 2
 
 
-# Rebasing tokens can move a few base units more or less than asked.
-ROUNDING = 10
 # Per cent of what is given. Real trades lose a few per cent to fees, slippage and lagging feeds.
 BAD_RATE = 90
 RUINOUS_RATE = 50
@@ -296,7 +295,7 @@ def trade_reasons(
     if unlisted:
         warn(
             "UNKNOWN_OUTPUT_TOKEN",
-            f"This swap buys {', '.join(short(t) for t in unlisted[:3])}, which is not on "
+            f"This buys {', '.join(short(t) for t in unlisted[:3])}, which is not on "
             "TraceIntel's short list of well-known tokens. Anyone can create a worthless token "
             "with a familiar name: check this address.",
         )
@@ -511,6 +510,16 @@ def simulation_reasons(
                     claim_ids=cited,
                 )
             )
+    if simulation.left_in_router:
+        reasons.append(
+            Reason(
+                rule="OUTPUT_LEFT_BEHIND",
+                severity="warn",
+                text="When simulated, this transaction leaves assets in a router, where anyone "
+                "can take them.",
+                claim_ids=cited,
+            )
+        )
     if simulation.overflow:
         reasons.append(
             Reason(

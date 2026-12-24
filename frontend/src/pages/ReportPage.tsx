@@ -72,16 +72,18 @@ export default function ReportPage() {
       });
     return () => controller.abort();
   }, [id, savedReport, state]);
-  // A shared link to one evidence record opens it, even inside a collapsed list.
+  // A shared link opens its section or evidence record, even inside a collapsed list.
   useEffect(() => {
-    if (!report || !location.hash.startsWith("#evidence-")) return;
-    const evidenceId = decodeURIComponent(
-      location.hash.slice("#evidence-".length),
-    );
-    revealEvidence(evidenceId);
-    document
-      .getElementById("evidence-" + evidenceId)
-      ?.scrollIntoView({ block: "start" });
+    if (!report || !location.hash) return;
+    let target: string;
+    try {
+      target = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return; // A mangled link still shows the report.
+    }
+    if (target.startsWith("evidence-"))
+      revealEvidence(target.slice("evidence-".length));
+    document.getElementById(target)?.scrollIntoView({ block: "start" });
   }, [report]);
   if (!savedReport && state !== "connected")
     return (

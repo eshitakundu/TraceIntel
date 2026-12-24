@@ -51,7 +51,7 @@ def decode_transaction(raw: RawTransaction) -> DecodedEvidence:
         block_number=int(receipt["blockNumber"], 16),
         block_hash=receipt["blockHash"],
         timestamp=int(block["timestamp"], 16),
-        selector=calldata[:10] if len(calldata) >= 10 else None,
+        selector=calldata[:10] if target and len(calldata) >= 10 else None,
         function=signature,
         arguments_json=arguments,
         calldata=calldata,

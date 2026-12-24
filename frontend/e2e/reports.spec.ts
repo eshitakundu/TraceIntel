@@ -19,7 +19,7 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
     page.getByRole("heading", { name: "Transaction report." }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Completeness & limitations" }),
+    page.getByRole("heading", { name: "Coverage and limits" }),
   ).toBeVisible();
   const reportId = page.url().split("/").pop();
   const download = await page.request.get(

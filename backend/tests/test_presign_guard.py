@@ -13,6 +13,7 @@ from app.evaluation.presign import (
     TOKEN,
     UNISWAP_V3_ROUTER,
     ChainState,
+    erc2612_permit,
     permit2_single,
     run_check,
     transfer,
@@ -180,3 +181,21 @@ def test_batches_are_checked_one_by_one() -> None:
     ]
     first, second = client.post("/", json=batch).json()
     assert "result" in first and "error" in second and len(wallet.asked) == 1
+
+
+def test_an_answer_that_is_not_unicode_does_not_lose_the_others() -> None:
+    wallet = Wallet()
+    client, _ = guarded(wallet)
+    send = {"jsonrpc": "2.0", "id": 1, "method": "eth_sendTransaction", "params": [SAFE]}
+    odd = {"jsonrpc": "2.0", "id": "\ud800", "method": "\ud800"}
+    headers = {"content-type": "application/json"}
+    first, second = client.post("/", content=json.dumps([send, odd]), headers=headers).json()
+    assert "result" in first and "error" in second and len(wallet.asked) == 1
+
+
+def test_a_parameter_that_was_not_checked_is_not_forwarded() -> None:
+    wallet = Wallet()
+    client, _ = guarded(wallet)
+    typed = erc2612_permit(UNISWAP_V3_ROUTER, 5)
+    assert "result" in ask(client, "eth_signTypedData_v4", OWNER, typed, {"chainId": 10})
+    assert wallet.asked[0]["params"] == [OWNER, typed]

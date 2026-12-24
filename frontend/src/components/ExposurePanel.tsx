@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { submitAnalysis } from "../api/analysis";
 import { formatCompactUnits } from "../api/format";
@@ -146,6 +146,8 @@ export default function ExposurePanel({ report }: { report: Report }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const navigate = useNavigate();
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const exposure = report.exposure;
   const all = distinctPermissions(report);
   const permissions = all.filter(ownedBySender);
@@ -155,16 +157,23 @@ export default function ExposurePanel({ report }: { report: Report }) {
       ? `https://revoke.cash/address/${report.decoded.transaction.sender}?chainId=1`
       : null;
   async function refresh() {
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
     setMessage("");
     try {
-      const job = await submitAnalysis(report.chain, report.transaction_hash);
+      const job = await submitAnalysis(
+        report.chain,
+        report.transaction_hash,
+        controller.signal,
+      );
       if (job.report_id === report.id) {
         setMessage(
           "This is the latest cached snapshot. A new check is available within five minutes.",
         );
       } else navigate("/analysis/" + job.id);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setMessage(error instanceof Error ? error.message : "Could not refresh.");
     } finally {
       setBusy(false);

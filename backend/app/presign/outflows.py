@@ -10,6 +10,7 @@ address(2) means "this router". Both, the router itself and the signer count as 
 signer's own. Every other recipient is reported.
 """
 
+from collections.abc import Sequence
 from typing import Literal
 
 from eth_abi.abi import decode as abi_decode
@@ -92,7 +93,7 @@ def _payment(
 
 # --- Uniswap v4 actions (v4-periphery Actions.sol), run by the Universal Router's V4_SWAP
 # and by PositionManager.modifyLiquidities. Actions without a recipient pay the caller or
-# keep value inside the pool manager.
+# keep value inside the pool manager. CLEAR_OR_TAKE (0x13) is left out: it can forfeit it all.
 V4_NO_RECIPIENT = {
     0x00: "INCREASE_LIQUIDITY",
     0x01: "DECREASE_LIQUIDITY",
@@ -107,10 +108,16 @@ V4_NO_RECIPIENT = {
     0x0D: "SETTLE_PAIR",
     0x0F: "TAKE_ALL",
     0x12: "CLOSE_CURRENCY",
-    0x13: "CLEAR_OR_TAKE",
     0x15: "WRAP",
     0x16: "UNWRAP",
 }
+
+
+def check_overlap(items: Sequence[bytes], payload: bytes) -> None:
+    """Honest calldata holds each inner call once. Pointers can also share one copy, and then
+    a few kilobytes unfold into millions of calls."""
+    if sum(map(len, items)) > len(payload):
+        raise ValueError("inner calls overlap")
 
 
 def v4_actions(
@@ -171,6 +178,7 @@ def router_command(
             flows.append(_payment(name, token.lower(), recipient.lower(), int(amount)))
     elif command == 0x10:  # V4_SWAP(actions, params)
         actions, params = abi_decode(["bytes", "bytes[]"], payload)
+        check_overlap(params, payload)
         return v4_actions(actions, list(params), owner, router)
     # BALANCE_CHECK_ERC20 and V4_INITIALIZE_POOL move nothing.
     return [f for f in flows if f.recipient and not is_own(f.recipient, owner, router)], skipped

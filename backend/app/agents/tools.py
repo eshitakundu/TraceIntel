@@ -16,7 +16,12 @@ from typing import Any, Literal, TypedDict
 
 from app.agents.catalog import short
 from app.blockchain.contract_inspector import bytecode, delegate_of
-from app.blockchain.proxy_detector import BEACON_SLOT, IMPLEMENTATION_SLOT, storage_address
+from app.blockchain.proxy_detector import (
+    BEACON_SLOT,
+    IMPLEMENTATION_SLOT,
+    resolve_beacon,
+    storage_address,
+)
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.blockchain import Contract, Coverage, Evidence
 from app.models.exposure import PersistentExposure
@@ -133,6 +138,9 @@ def _historical_record(ctx: ToolContext, spender: str) -> tuple[str | None, str 
     contract = ctx.contracts.get(spender)
     if not contract or contract.state != "historical" or not contract.evidence_ids:
         return None
+    if contract.kind == "contract" and not contract.implementation:
+        if contract.proxy != "not_detected":
+            return None  # The proxy slots or the beacon could not be read then.
     record = ctx.evidence.get(contract.evidence_ids[0])
     if record is None:
         return None
@@ -252,7 +260,8 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
     code = await bytecode(ctx.rpc, spender, ctx.tag)
     delegate = delegate_of(code)
     implementation = None
-    beacon = None
+    beacon = beacon_implementation = None
+    beacon_unread = False
     diamond = False
     if code != "0x" and not delegate:
         implementation = storage_address(
@@ -262,6 +271,11 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
             beacon = storage_address(
                 await ctx.rpc.call("eth_getStorageAt", [spender, BEACON_SLOT, ctx.tag])
             )
+        if beacon and ctx.compare_history:
+            try:
+                beacon_implementation = await resolve_beacon(ctx.rpc, beacon, ctx.tag)
+            except (RpcError, ValueError):
+                beacon_unread = True
         if not implementation and not beacon:
             facets = await _try_call(ctx, spender, FACET_ADDRESSES_SELECTOR)
             diamond = bool(_address_array_length(facets))
@@ -282,6 +296,7 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
                         "delegate": delegate,
                         "implementation": implementation,
                         "beacon": beacon,
+                        "beacon_implementation": beacon_implementation,
                         "diamond": diamond,
                     }
                 ),
@@ -339,13 +354,13 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
     if not ctx.compare_history:
         return result
 
-    record = _historical_record(ctx, spender)
+    record = None if beacon_unread else _historical_record(ctx, spender)
     if record is None or record[0] is None:
         result.claims.append(
             CitedClaim(
                 id=f"{pid}:drift",
                 text=f"Whether spender {name} changed since the approval cannot be verified: "
-                "the RPC provider no longer serves state from the approval block.",
+                "the contract state to compare could not be read.",
                 evidence_ids=(),
             )
         )
@@ -358,6 +373,8 @@ async def spender_profile(ctx: ToolContext, pid: str) -> ToolResult:
         )
         return result
     code_then, implementation_then = record
+    # The record names a beacon's implementation or an EIP-7702 delegate the same way.
+    implementation = implementation or beacon_implementation or delegate
     then_id = ctx.contracts[spender].evidence_ids
     if implementation_then != implementation and (implementation_then or implementation):
         result.facts["drift"] = "upgraded"

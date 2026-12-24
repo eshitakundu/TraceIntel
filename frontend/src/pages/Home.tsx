@@ -261,15 +261,15 @@ export default function Home() {
             <dl>
               <div>
                 <dt>Allow</dt>
-                <dd>53</dd>
+                <dd>39</dd>
               </div>
               <div>
                 <dt>Warn</dt>
-                <dd>46</dd>
+                <dd>59</dd>
               </div>
               <div>
                 <dt>Block</dt>
-                <dd>1</dd>
+                <dd>2</dd>
               </div>
             </dl>
             <figcaption>

@@ -16,6 +16,7 @@ from app.blockchain.chains import chains
 from app.blockchain.contract_inspector import inspect_contract
 from app.blockchain.decoder import UnsupportedTransaction, decode_transaction
 from app.blockchain.exposure_analyzer import analyze_exposure
+from app.blockchain.ownership import ROLE_ORDER
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.blockchain.token_metadata import enrich_tokens
 from app.blockchain.traces import fetch_traces
@@ -43,8 +44,10 @@ def failure_site(exc: BaseException) -> str:
     Exception messages can embed credential-bearing RPC URLs, so only the exception
     type and the innermost application frames are logged.
     """
-    frames = [f for f in traceback.extract_tb(exc.__traceback__) if "/app/" in f.filename]
-    where = " <- ".join(f"{f.filename.rsplit('/app/', 1)[1]}:{f.lineno}" for f in frames[-3:])
+    # The container installs dependencies below /app too, so match the package directory.
+    root = "/backend/app/"
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if root in f.filename]
+    where = " <- ".join(f"{f.filename.rsplit(root, 1)[1]}:{f.lineno}" for f in frames[-3:])
     return f"{type(exc).__name__} at {where or 'unknown'}"
 
 
@@ -152,13 +155,15 @@ class AnalysisService:
         job = await self.stage(job, "Decoding calldata and event logs")
         decoded = decode_transaction(raw)
         job = await self.stage(job, "Inspecting contracts")
+        # Only 16 addresses are inspected; the sender's own approvals come first.
+        approvals = sorted(decoded.approvals, key=lambda a: ROLE_ORDER[a.owner_role])
         addresses = list(
             dict.fromkeys(
                 address
                 for address in [
                     decoded.transaction.recipient or decoded.transaction.created_contract,
-                    *(a.spender for a in decoded.approvals),
-                    *(a.token for a in decoded.approvals),
+                    *(a.spender for a in approvals),
+                    *(a.token for a in approvals),
                     *(m.token for m in decoded.movements if m.standard != "native"),
                 ]
                 if address
@@ -245,7 +250,7 @@ class AnalysisService:
                 f"llm:{day}", self.settings.daily_llm_analyses
             )
         interpretation = await interpret(catalog, ctx, self.settings, use_model)
-        if not use_model and self.settings.llm_api_key:
+        if not use_model and self.settings.llm_enabled:
             interpretation = interpretation.model_copy(
                 update={"reason": "Daily model budget reached. Showing rule-based advice."}
             )

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from app.evaluation.intent import COLD, ETHER, LANDLORD, THIEF, batch, pay, pay_many
 from app.evaluation.presign import (
+    COLLECTION,
     ETH_LOG,
     IMPL,
     KEY,
@@ -41,6 +42,7 @@ from app.presign.intents import (
     decode_typed_data,
     selector,
 )
+from app.presign.outflows import split_types
 from app.presign.rules import payload_reasons
 from app.presign.service import PresignReport
 from eth_abi.abi import encode
@@ -826,3 +828,81 @@ def test_a_wrapper_is_only_one_on_its_own_chain() -> None:
     decoded = decode_transaction_intent(wrap(selector("deposit()"), ETHER))
     assert {r.severity for r in payload_reasons(decoded, 1)} == {"allow"}
     assert "warn" in {r.severity for r in payload_reasons(decoded, 143)}
+
+
+# --- Liquidity and routers: found by building payloads that end with nothing ------------------
+
+ROUTER_02 = "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+POSITIONS = "0xc36442b4a4522e871399cd717abdd847ab11fe88"
+ADDRESS_ONE = "0x" + "00" * 19 + "01"
+SWEEP_JUNK = "sweepToken(address,uint256,address)", [OTHER_TOKEN, 0, OWNER]
+
+
+def uniswap(to: str, *calls: tuple[str, list[Any]], value: int = 0) -> TxInput:
+    encoded = [
+        bytes.fromhex(selector(sig)[2:]) + encode(split_types(sig), args) for sig, args in calls
+    ]
+    data = selector("multicall(bytes[])") + encode(["bytes[]"], [encoded]).hex()
+    return TxInput.model_validate({"from": OWNER, "to": to, "data": data, "value": str(value)})
+
+
+def collect(recipient: str) -> tuple[str, list[Any]]:
+    params = (1, recipient, 2**128 - 1, 2**128 - 1)
+    return "collect((uint256,address,uint128,uint128))", [params]
+
+
+@pytest.mark.parametrize("left", [500 * ETHER, 0])
+async def test_assets_left_in_a_router_are_not_hidden_by_a_worthless_token(left: int) -> None:
+    """A router keeps what is not taken out in the same call, and pays it to whoever asks."""
+    junk = moved(OTHER_TOKEN, ROUTER_02, OWNER, 1)
+    value = Execution(
+        logs=(moved(ETH_LOG, OWNER, ROUTER_02, left), junk), balances={OTHER_TOKEN: (0, 1)}
+    )
+    tokens = Execution(
+        logs=(moved(TOKEN, KEY, POSITIONS, 5 * ETHER),), routers={TOKEN: (7, 7 + left)}
+    )
+    for tx, run in (
+        (uniswap(ROUTER_02, SWEEP_JUNK, value=left), value),
+        (uniswap(POSITIONS, collect("0x" + "00" * 20)), tokens),
+    ):
+        report = await judged(tx, run=run)
+        assert ("OUTPUT_LEFT_BEHIND" in rules(report)) is bool(left)
+        assert report.verdict == ("warn" if left else "allow")
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        # Anyone may add to any position, so position 666 can be a thief's.
+        (
+            "increaseLiquidity((uint256,uint256,uint256,uint256,uint256,uint256))",
+            [(666, 10**9, 0, 0, 0, 2**40)],
+        ),
+        # Only swaps read address(1) as the caller; here it is a burn address.
+        collect(ADDRESS_ONE),
+        # Whoever made the other token can swap it for everything put in the pool.
+        (
+            "mint((address,address,uint24,int24,int24,uint256,uint256,uint256,uint256,address,uint256))",
+            [(OTHER_TOKEN, USDC, 10000, -200, 200, 0, 10**9, 0, 0, OWNER, 2**40)],
+        ),
+    ],
+)
+async def test_liquidity_that_can_be_lost_is_not_cleared(call: tuple[str, list[Any]]) -> None:
+    assert (await judged(uniswap(POSITIONS, call))).verdict == "warn"
+
+
+@pytest.mark.parametrize(("other", "verdict"), [(OTHER_TOKEN, "warn"), (USDC, "allow")])
+async def test_a_v4_position_is_judged_by_both_of_its_tokens(other: str, verdict: str) -> None:
+    words = [int(TOKEN, 16), int(other, 16), 500, 10, 0, 0, 0, 1, 10**9, 10**9, int(OWNER, 16), 0]
+    plan = encode(["bytes", "bytes[]"], [bytes([0x02]), [b"".join(w.to_bytes(32) for w in words)]])
+    manager = "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e"
+    tx = uniswap(manager, ("modifyLiquidities(bytes,uint256)", [plan, 2**40]))
+    assert (await judged(tx)).verdict == verdict
+
+
+async def test_incoming_nfts_do_not_hide_the_ones_that_left() -> None:
+    transfer_ = "Transfer(address,address,uint256)"
+    noise = [event(IMPL, transfer_, KEY, OWNER, i) for i in range(40)]
+    gone = [event(c, transfer_, OWNER, KEY, 7) for c in (COLLECTION, OTHER_TOKEN)]
+    run = Execution(logs=(*noise, *gone), balances={COLLECTION: (1, 0), OTHER_TOKEN: (1, 0)})
+    assert (await judged(unknown_call(), run=run)).verdict == "block"

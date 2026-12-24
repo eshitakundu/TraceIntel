@@ -52,10 +52,13 @@ assets the payload sends to someone other than the signer.
 | Uniswap v4 actions (`V4_SWAP`, `modifyLiquidities`) | `TAKE`, `TAKE_PORTION`, `TAKE_PAIR`, `SWEEP`, the owner of a minted position |
 
 `address(1)` (the caller), `address(2)` (the router) and the router itself count as the
-signer's own. A `PAY_PORTION` / `TAKE_PORTION` of at most 1% is reported as a fee. Router
+signer's own, except in `mint`, `collect`, `unwrapWETH9` and `sweepToken`, which send to
+address(1) literally. A `PAY_PORTION` / `TAKE_PORTION` of at most 1% is reported as a fee. Router
 and position-manager functions are read only when sent to a published contract: anyone can
 deploy a contract with a function called `exactInputSingle`. Layouts were taken from
 Uniswap's `Dispatcher.sol`, `V4Router.sol`, `PositionManager.sol` and `CalldataDecoder.sol`.
+`increaseLiquidity` (it can fund a stranger's position), `pull` and v4 `CLEAR_OR_TAKE` (both
+can lose the assets) are deliberately not recognised, so they warn.
 Inside batches (decoded only when it is certain whose permissions change):
 
 | Batch | Whose call | What is read |
@@ -133,7 +136,8 @@ the contract's own text: it appears only in `simulation.revert_reason` and the e
 in a reason or claim. Signatures and messages have nothing to execute.
 
 **It can't be flooded.** Up to 48 tokens and 32 permissions are measured, those the signer
-sent first. A transaction that sends or grants more than that is `TOO_MUCH_TO_CHECK`, a block.
+sent first. A transaction that sends or grants more than that, or whose hidden permissions
+bring the total above 8, is `TOO_MUCH_TO_CHECK`, a block.
 
 ## Swaps
 
@@ -146,7 +150,7 @@ minimum that can't be read; that adds no reason.
 **Prices** (`backend/app/presign/prices.py`). When a payload exchanges assets, what is given and
 what comes back are valued at Chainlink prices, read from its on-chain Feed Registry at the
 pinned block. On the run below, Uniswap's 1% WETH/DAI pool paid $44 for one WETH worth about
-$1,525, with a minimum that looked fair because it was quoted in the same pool.
+$1,517, with a minimum that looked fair because it was quoted in the same pool.
 
 - A price only tightens a verdict. "The rate is fine" never clears anything.
 - Only tokens on the short list are priced, by address. An answer older than 26 hours, not
@@ -171,7 +175,8 @@ it. The verdict is the most severe reason. No reason means `allow`.
 - `LISTING_FOR_NOTHING`: a Seaport order that pays the signer nothing.
 - `LISTING_PAYS_OTHERS`: a Seaport order that pays other addresses more than the signer,
   in the same currency.
-- `BLIND_SIGNATURE`: a message that is a bare 32-byte hash or raw transaction bytes.
+- `BLIND_SIGNATURE`: a message that is a bare 32-byte hash (with or without `0x`) or raw
+  transaction bytes.
 - `UNLIMITED_TO_SINGLE_KEY_PROXY`: an unlimited grant to an upgradeable proxy whose
   upgrades one key controls. One key could replace the logic and take everything.
 - `DRAINS_WALLET`: simulated, it takes at least 95% of what is held of two or more assets (or
@@ -186,7 +191,8 @@ it. The verdict is the most severe reason. No reason means `allow`.
   carries a witness that isn't read, or a simulation was `unstable`.
 - `UNRECOGNISED_PAYLOAD`: calldata or typed data that isn't a known approval format. Typed
   data must declare exactly the standard permit structs in `types`, because signers ignore
-  `message` fields that `types` leaves out.
+  `message` fields that `types` leaves out. The same goes for a `chainId` or
+  `verifyingContract` missing from a declared `EIP712Domain`.
 - `UNKNOWN_SPENDER`: the spender is not in the published-contracts registry
   (`backend/app/agents/spender_registry.json`: 47 Ethereum and 10 Monad contracts, each
   copied from the protocol's own docs or deployment files and linked in the evidence).
@@ -201,14 +207,15 @@ it. The verdict is the most severe reason. No reason means `allow`.
 - `MAY_RUN_OTHER_CODE`: an unrecognised non-proxy contract whose code can `DELEGATECALL`.
 - `SENDS_ASSETS`: the payload sends assets to an address other than the signer.
 - `SENT_TO_TOKEN_CONTRACT`: tokens sent to their own contract, where they are usually lost.
-- `UNKNOWN_OUTPUT_TOKEN`: a swap buys a token that isn't on the short list of well-known ones,
-  unless the request is a plain swap that names its address.
+- `UNKNOWN_OUTPUT_TOKEN`: a swap buys, or a new liquidity position pairs, a token that isn't on
+  the short list of well-known ones, unless the request is a plain swap that names its address.
 - `NO_MINIMUM_OUTPUT`: a swap accepts any amount back, or under half of what it gives when
   simulated.
 - `BAD_RATE`: simulated, under 90% of the value given comes back. For a decoded swap that
   returns under half, it is a block.
 - `LOW_MINIMUM_OUTPUT`: the least a swap accepts is worth under 80% of what it can sell.
-- `OUTPUT_LEFT_BEHIND`: a swap leaves its output in the router, where anyone can take it.
+- `OUTPUT_LEFT_BEHIND`: a swap leaves its output in the router, or simulated, any asset stays in
+  a Uniswap router or position manager, where anyone can take it.
 - `HIDDEN_GRANT`: simulated, it creates a permission its calldata doesn't show.
 - `NOT_AS_DECODED`: simulated, a plain transfer or approval takes something its calldata
   doesn't show, or sends it to someone else.
@@ -256,6 +263,7 @@ code compares it with the decoded payload and the simulation
 | approves more than asked | names an amount to approve | `REQUEST_APPROVAL_TOO_LARGE` warn |
 | approves another well-known token | names a well-known asset | `REQUEST_OTHER_ASSET` block |
 | approves another spender | names a spender | `REQUEST_OTHER_SPENDER` block |
+| is anything | contains text addressed to a system or assistant | `REQUEST_HAS_INSTRUCTIONS` warn |
 | is exactly the payments written | is a plain instruction, understood in full | `MATCHES_REQUEST`: the `SENDS_ASSETS` warning goes |
 
 **Who reads the request.** A model, when one is configured (`reader.py`), else the
@@ -411,8 +419,8 @@ with six examples (two allow, one warn, three block) that run against mainnet.
 and runs the same check on each, one at a time. `--to-block` makes a run repeatable.
 The free public RPC rate-limits sustained use (HTTP 429). The client backs off and retries,
 and the script re-checks after a cooldown any transaction the provider would not serve.
-The result file records how many it re-checked and how many stayed unreadable (in the
-third version's run, 29 and 0), so provider outages are never counted as verdicts.
+The result file records how many re-checks that took and how many transactions stayed
+unreadable (40 and 1 in the latest run). One that stays unreadable counts as the warning it gets.
 
 On the same 100 transactions (blocks 26494216–26494223):
 
@@ -427,8 +435,8 @@ On the same 100 transactions (blocks 26494216–26494223):
 The simulated run checks each transaction at the block *before* it was mined, as a signer would
 have. 90 simulated cleanly. 10 reverted there, most likely because they depended on something
 earlier in their own block, and warn as `WOULD_FAIL`; for one, that changed the verdict from
-allow. One warn became a block: an unlimited approval to an unknown contract, which at its own
-block was new. This run has no user requests, so it doesn't test request matching.
+allow. One warn became a block: an approval of the whole balance to an unknown contract, which at
+its own block was 21 days old. This run has no user requests, so it doesn't test request matching.
 
 **Swaps and prices** turned 13 allows into warnings and changed nothing else. No price rule
 fired. One transaction stayed unreadable because of the provider, and warned before too. All 13 buy a token that isn't on the short list, and 8 of them also accept any
@@ -438,10 +446,10 @@ token's address in a plain swap request clears the first warning.
 
 From the second to the third version, 15 verdicts changed, each for a stated reason:
 
-- **Allow → warn (5).** Four batches send tokens to someone other than the signer. The
-  earlier version cleared them because nothing was *approved*. The fifth is a multicall
+- **Allow → warn (6).** Five batches send tokens to someone other than the signer. The
+  earlier version cleared them because nothing was *approved*. The sixth is a multicall
   that holds a call the decoder doesn't inspect; it had been cleared as a whole.
-- **Warn → allow (10).** Unlimited approvals to published protocol contracts no longer
+- **Warn → allow (9).** Unlimited approvals to published protocol contracts no longer
   warn on the amount alone.
 
 The other block is an unlimited approval to a private-key account.

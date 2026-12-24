@@ -101,6 +101,8 @@ class Execution:
     # (token, spender) -> allowance() before and after.
     allowances: dict[tuple[str, str], tuple[int, int]] = field(default_factory=dict)
     symbols: dict[str, str] = field(default_factory=dict)
+    # Contract -> the balanceOf() of a router before and after.
+    routers: Balances = field(default_factory=dict)
     # Error(string) the transaction reverts with.
     reverts: str | None = None
     # A top-level JSON-RPC error code instead of a result.
@@ -139,14 +141,15 @@ def simulated(run: Execution, calls: list[dict[str, str]]) -> list[dict[str, Any
                 answer |= {"status": "0x0", "error": {"code": 3, "data": reason}}
             results.append(answer)
             continue
-        if data.startswith(BALANCE_OF) and to in run.balances:
-            value = word(run.balances[to][ran])
+        if data.startswith(BALANCE_OF):
+            held = run.balances if data.endswith(OWNER[2:]) else run.routers
+            value = word(held[to][ran]) if to in held else None
         elif data.startswith(ALLOWANCE):
             value = word(run.allowances.get((to, "0x" + data[-40:]), (0, 0))[ran])
         elif data.startswith(PERMIT2_ALLOWANCE):
             pair = ("0x" + data[98:138], "0x" + data[-40:])
-            held = run.allowances.get(pair, (0, 0))[ran]
-            value = "0x" + "".join(word(v)[2:] for v in (held, NOW + 3600, 0))
+            allowed = run.allowances.get(pair, (0, 0))[ran]
+            value = "0x" + "".join(word(v)[2:] for v in (allowed, NOW + 3600, 0))
         elif data.startswith(SYMBOL) and to in run.symbols:
             value = "0x" + encode(["string"], [run.symbols[to]]).hex()
         elif data.startswith(DECIMALS) and to in run.balances:

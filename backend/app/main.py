@@ -34,6 +34,9 @@ async def lease_heartbeat(
             continue
         try:
             async with asyncio.timeout(10):
+                if not state.lease_healthy:
+                    # Our jobs that expired during an outage would fail every renewal.
+                    await repository.recover_interrupted()
                 await repository.renew_leases()
                 await repository.recover_interrupted()
         except asyncio.CancelledError:

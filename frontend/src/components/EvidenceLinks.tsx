@@ -9,7 +9,7 @@ export default function EvidenceLinks({ ids }: { ids: string[] }) {
         <a
           key={id}
           href={"#evidence-" + encodeURIComponent(id)}
-          aria-label={"View evidence " + id}
+          aria-label={index + 1 + ": View evidence " + id}
           title={id}
           onClick={() => revealEvidence(id)}
         >

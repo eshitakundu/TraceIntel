@@ -233,3 +233,20 @@ def test_batch_of_batches_is_not_read_as_a_plain_batch() -> None:
     assert decode(OWNER, batch("01000000000078210002", execution)).status == "unrecognised"
     (intent,) = decode(OWNER, batch("01000000000078210001", calls)).intents
     assert intent.spender == KEY and intent.unlimited
+
+
+def test_calls_that_share_their_bytes_are_refused_not_unfolded() -> None:
+    """32 pointers to one plan of 32 pointers to one plan... 4 KB took 18 seconds to decode."""
+
+    def shared(blob: bytes) -> bytes:
+        size = len(blob).to_bytes(32) + blob + bytes(-len(blob) % 32)
+        return (32).to_bytes(32) + (32 * 32).to_bytes(32) * 32 + size
+
+    def plan(command: int, blob: bytes) -> bytes:
+        commands = (32).to_bytes(32) + bytes([command] * 32)
+        return (64).to_bytes(32) + (128).to_bytes(32) + commands + shared(blob)
+
+    inner = plan(0x21, plan(0x21, plan(0x00, V3_SWAP)))
+    data = selector("execute(bytes,bytes[])") + inner.hex()
+    decoded = decode(UNIVERSAL_ROUTER, data)
+    assert decoded.status == "unrecognised" and "malformed" in decoded.note

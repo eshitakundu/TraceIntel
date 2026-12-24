@@ -64,7 +64,7 @@ export default function TransactionForm({ ready }: { ready: boolean }) {
     sample?: { chain: string; hash: string },
   ) {
     event?.preventDefault();
-    if (!ready || busy || submission.current || !chains.length) return;
+    if (!ready || busy || submission.current) return;
     const value = (sample?.hash ?? hash).trim();
     if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
       setError("Enter a 0x-prefixed, 64-digit transaction hash.");
@@ -160,7 +160,7 @@ export default function TransactionForm({ ready }: { ready: boolean }) {
           </div>
           <div className="form-bottom">
             <span>Paste a transaction hash. Public data only.</span>
-            <button disabled={busy || !ready || !chains.length}>
+            <button disabled={busy || !ready}>
               {busy
                 ? "Please wait…"
                 : error

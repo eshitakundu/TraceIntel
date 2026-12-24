@@ -61,6 +61,13 @@ def _swap(
     )
 
 
+def _position(via: str, token0: str, token1: str) -> list[Swap]:
+    """Whoever trades with a pool can turn all of a position into either token, so opening
+    one is agreeing to buy both."""
+    pair = (token0.lower(), token1.lower())
+    return [Swap(via=via, token_in=a, token_out=b) for a, b in (pair, pair[::-1])]
+
+
 def router_function(
     name: str, args: tuple[Any, ...], to: str, recipient: str | None
 ) -> tuple[list[Swap], list[Exit]]:
@@ -80,6 +87,8 @@ def router_function(
         return [_swap(name, p[2][0], p[2][-1], int(p[0]), int(p[1]), router)], []
     if name == "swapTokensForExactTokens":
         return [_swap(name, p[2][0], p[2][-1], int(p[1]), int(p[0]), router)], []
+    if name == "mint":
+        return _position(name, p[0], p[1]), []
     if name == "unwrapWETH9":
         return [], [Exit(token=WRAPPED, minimum=str(int(p[0])))]
     if name == "sweepToken":
@@ -127,6 +136,15 @@ def _v4_minimum(action: int, param: bytes) -> int | None:
     if action == 0x07 and len(words) > 4 and words[0] == 32 and words[2] == 4 * 32:
         return words[4]
     return None
+
+
+def v4_positions(actions: bytes, params: list[bytes]) -> list[Swap]:
+    """MINT_POSITION and MINT_POSITION_FROM_DELTAS, which start with the pool's two tokens."""
+    found: list[Swap] = []
+    for action, param in zip(actions, params, strict=True):
+        if action in (0x02, 0x05):
+            found += _position("MINT", *abi_decode(["address", "address"], param))
+    return found
 
 
 def v4_plan(actions: bytes, params: list[bytes]) -> list[Swap]:

@@ -79,6 +79,8 @@ def test_v4_take_to_a_third_party_is_found_and_unknown_actions_are_reported() ->
     assert v4_actions(bytes([0x0E]), [take_to_caller], OWNER, UNIVERSAL_ROUTER) == ([], [])
     _, skipped = v4_actions(bytes([0x0A]), [b""], OWNER, UNIVERSAL_ROUTER)
     assert skipped == ["v4 action 0x0a"]
+    # CLEAR_OR_TAKE gives up whatever is owed, up to a maximum the payload sets.
+    assert v4_actions(bytes([0x13]), [b""], OWNER, UNIVERSAL_ROUTER)[1]
 
 
 def test_seaport_order_is_read_only_with_the_published_structs() -> None:
@@ -94,6 +96,8 @@ def test_seaport_order_is_read_only_with_the_published_structs() -> None:
 def test_messages() -> None:
     assert decode_message("0x" + "ab" * 32).blind
     assert decode_message("0x02" + "ab" * 40).blind
+    # MetaMask signs this as the hash it spells, not as text.
+    assert decode_message("ab" * 32).blind
     text = decode_message("0x" + b"hello".hex())
     assert text.status == "no_approval" and not text.blind
     assert decode_message("0x00ff00").status == "unrecognised"

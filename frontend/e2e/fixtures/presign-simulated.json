@@ -1,6 +1,6 @@
 {
   "verdict": "warn",
-  "headline": "WARN: Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+  "headline": "WARN: Could not verify: Function 0xa1903eab is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
   "chain": "ethereum",
   "source": "transaction",
   "function": null,
@@ -9,7 +9,7 @@
     {
       "rule": "UNRECOGNISED_PAYLOAD",
       "severity": "warn",
-      "text": "Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+      "text": "Could not verify: Function 0xa1903eab is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
       "permission_id": null,
       "claim_ids": [
         "input"
@@ -18,13 +18,14 @@
     {
       "rule": "SENDS_ASSETS",
       "severity": "warn",
-      "text": "Sends assets to 0xc02a\u20266cc2, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "text": "Sends assets to 0xae7a…fe84, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
       "permission_id": null,
       "claim_ids": [
         "o0"
       ]
     }
   ],
+  "reasons_omitted": 0,
   "claims": [
     {
       "id": "input",
@@ -35,28 +36,40 @@
     },
     {
       "id": "o0",
-      "text": "value would send 0.01 ETH to 0xc02a\u20266cc2, which is not the signer.",
+      "text": "value would send 0.01 ETH to 0xae7a…fe84, which is not the signer.",
       "evidence_ids": [
         "input"
       ]
     },
     {
       "id": "sim",
-      "text": "Simulated on the checked block: you send 0.01 ETH and you receive 0.01 WETH (0xc02a\u20266cc2), before gas.",
+      "text": "Simulated on the checked block: you send 0.01 ETH and you receive 0.01 stETH (0xae7a…fe84), before gas.",
       "evidence_ids": [
         "simulation"
       ]
     },
     {
+      "id": "prices",
+      "text": "Chainlink's on-chain feeds price ETH at $1,564.00.",
+      "evidence_ids": [
+        "prices"
+      ]
+    },
+    {
+      "id": "gap:0",
+      "text": "No price for 0xae7a…fe84, so the rate of this exchange isn't checked.",
+      "evidence_ids": []
+    },
+    {
       "id": "v0",
-      "text": "Could not verify: Function 0xd0e30db0 is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
+      "text": "Could not verify: Function 0xa1903eab is not a recognised approval call. It may still grant permissions, so it cannot be cleared.",
       "evidence_ids": [
         "input"
       ]
     },
     {
       "id": "v1",
-      "text": "Sends assets to 0xc02a\u20266cc2, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
+      "text": "Sends assets to 0xae7a…fe84, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address.",
       "evidence_ids": [
         "input"
       ]
@@ -69,8 +82,8 @@
       "description": "The unsigned payload as submitted",
       "data": {
         "from": "0x28c6c06298d514db089934071355e5743bf21d60",
-        "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-        "data": "0xd0e30db0",
+        "to": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+        "data": "0xa1903eab0000000000000000000000000000000000000000000000000000000000000000",
         "value": "10000000000000000"
       }
     },
@@ -79,9 +92,9 @@
       "source": "eth_getBlockByNumber",
       "description": "Pinned block for every read, revalidated afterwards",
       "data": {
-        "number": 26688086,
-        "hash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
-        "timestamp": 1797968327
+        "number": 26699120,
+        "hash": "0xd3fe5a45def64cb7bc8453f97e0a843957da1941349bc128f052e0797c5c880b",
+        "timestamp": 1798101839
       }
     },
     {
@@ -90,11 +103,11 @@
       "description": "The unsigned transaction executed on the pinned block, with the signer's balances and allowances read before and after it",
       "data": {
         "block": {
-          "blockHash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
+          "blockHash": "0xd3fe5a45def64cb7bc8453f97e0a843957da1941349bc128f052e0797c5c880b",
           "requireCanonical": true
         },
         "from": "0x28c6c06298d514db089934071355e5743bf21d60",
-        "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "to": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
         "value": "10000000000000000",
         "logs": [
           {
@@ -102,62 +115,113 @@
             "topics": [
               "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
               "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60",
-              "0x000000000000000000000000c02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+              "0x000000000000000000000000ae7ab96520de3a18e5e111b5eaab095312d7fe84"
             ],
             "data": "0x000000000000000000000000000000000000000000000000002386f26fc10000",
-            "blockNumber": "0x1973a57",
-            "transactionHash": "0x361e45bd2d6468be174a8d805c86b2bc74c32c9d92655bc694d0a40beb0f44ba",
+            "blockHash": "0xe245fe614b44c27a45bdfd15bb0789ff228bc5135c88567f65a15200ca0d17eb",
+            "blockNumber": "0x1976571",
+            "blockTimestamp": "0x6b2cdb5b",
+            "transactionHash": "0xe26cb47a011af4ee466907fe2c26f11079bb9a50c6e6e54617e71fcb67ec9024",
             "transactionIndex": "0x0",
-            "blockHash": "0x40dfc61cad9e06581920ef3e6f2e8687d9b73b56290f9fc98c92f86d290895dc",
-            "blockTimestamp": "0x6b2ad1d3",
             "logIndex": "0x0",
             "removed": false
           },
           {
-            "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "address": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
             "topics": [
-              "0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c",
+              "0x96a25c8ce0baabc1fdefd93e9ed25d8e092a3332f3aa9a41722b5697231d1d1a",
               "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60"
             ],
-            "data": "0x000000000000000000000000000000000000000000000000002386f26fc10000",
-            "blockNumber": "0x1973a57",
-            "transactionHash": "0x361e45bd2d6468be174a8d805c86b2bc74c32c9d92655bc694d0a40beb0f44ba",
+            "data": "0x000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000",
+            "blockHash": "0xe245fe614b44c27a45bdfd15bb0789ff228bc5135c88567f65a15200ca0d17eb",
+            "blockNumber": "0x1976571",
+            "blockTimestamp": "0x6b2cdb5b",
+            "transactionHash": "0xe26cb47a011af4ee466907fe2c26f11079bb9a50c6e6e54617e71fcb67ec9024",
             "transactionIndex": "0x0",
-            "blockHash": "0x40dfc61cad9e06581920ef3e6f2e8687d9b73b56290f9fc98c92f86d290895dc",
-            "blockTimestamp": "0x6b2ad1d3",
             "logIndex": "0x1",
+            "removed": false
+          },
+          {
+            "address": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+            "topics": [
+              "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+              "0x0000000000000000000000000000000000000000000000000000000000000000",
+              "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60"
+            ],
+            "data": "0x000000000000000000000000000000000000000000000000002386f26fc0ffff",
+            "blockHash": "0xe245fe614b44c27a45bdfd15bb0789ff228bc5135c88567f65a15200ca0d17eb",
+            "blockNumber": "0x1976571",
+            "blockTimestamp": "0x6b2cdb5b",
+            "transactionHash": "0xe26cb47a011af4ee466907fe2c26f11079bb9a50c6e6e54617e71fcb67ec9024",
+            "transactionIndex": "0x0",
+            "logIndex": "0x2",
+            "removed": false
+          },
+          {
+            "address": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+            "topics": [
+              "0x9d9c909296d9c674451c0c24f02cb64981eb3b727f99865939192f880a755dcb",
+              "0x0000000000000000000000000000000000000000000000000000000000000000",
+              "0x00000000000000000000000028c6c06298d514db089934071355e5743bf21d60"
+            ],
+            "data": "0x000000000000000000000000000000000000000000000000001c5b89d32c4352",
+            "blockHash": "0xe245fe614b44c27a45bdfd15bb0789ff228bc5135c88567f65a15200ca0d17eb",
+            "blockNumber": "0x1976571",
+            "blockTimestamp": "0x6b2cdb5b",
+            "transactionHash": "0xe26cb47a011af4ee466907fe2c26f11079bb9a50c6e6e54617e71fcb67ec9024",
+            "transactionIndex": "0x0",
+            "logIndex": "0x3",
             "removed": false
           }
         ],
         "measured": [
           {
             "read": "balance",
-            "contract": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "contract": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
             "spender": null,
             "before": [
-              0
+              346268467682172740
             ],
             "after": [
-              10000000000000000
+              356268467682172740
             ]
           }
         ],
-        "gas_used": "0xafee"
+        "gas_used": "0x12c87"
+      }
+    },
+    {
+      "id": "prices",
+      "source": "Chainlink Feed Registry latestRoundData",
+      "description": "Dollar prices of the listed tokens traded, at the pinned block",
+      "data": {
+        "registry": "0x47fb2585d2c56fe188d0e6ec628a38b74fceeedf",
+        "block": {
+          "blockHash": "0xd3fe5a45def64cb7bc8453f97e0a843957da1941349bc128f052e0797c5c880b",
+          "requireCanonical": true
+        },
+        "answers": {
+          "0x0000000000000000000000000000000000000000": {
+            "round": "0x0000000000000000000000000000000000000000000000030000000000009472000000000000000000000000000000000000000000000000000000246a2d8d30000000000000000000000000000000000000000000000000000000006b2cd865000000000000000000000000000000000000000000000000000000006b2cd8730000000000000000000000000000000000000000000000030000000000009472"
+          }
+        }
       }
     }
   ],
-  "coverage_gaps": [],
+  "coverage_gaps": [
+    "No price for 0xae7a…fe84, so the rate of this exchange isn't checked."
+  ],
   "block": {
-    "number": 26688086,
-    "hash": "0x9cb973d5e82640f4c9e85859f9ff3a1e705ed603c2657d803827734ec8211c79",
-    "timestamp": 1797968327
+    "number": 26699120,
+    "hash": "0xd3fe5a45def64cb7bc8453f97e0a843957da1941349bc128f052e0797c5c880b",
+    "timestamp": 1798101839
   },
   "checks": [
     {
       "name": "simulation",
       "permission_id": "tx",
       "status": "ok",
-      "duration_ms": 126
+      "duration_ms": 584
     }
   ],
   "explanation": null,
@@ -177,13 +241,13 @@
         "token_id": null,
         "emptied": false,
         "recipients": [
-          "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+          "0xae7ab96520de3a18e5e111b5eaab095312d7fe84"
         ]
       },
       {
         "kind": "token",
-        "asset": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-        "symbol": "WETH",
+        "asset": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+        "symbol": "stETH",
         "decimals": 18,
         "direction": "in",
         "amount_raw": "10000000000000000",
@@ -193,9 +257,9 @@
       }
     ],
     "nft_approvals": [],
-    "gas_used": 45038,
+    "gas_used": 76935,
     "truncated": false
   },
-  "duration_ms": 447,
+  "duration_ms": 1682,
   "note": "Read-only check. Nothing was signed or sent."
 }

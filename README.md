@@ -52,7 +52,7 @@ Rules can tell what a payload does. They can't tell whether that's what the user
 
 The rule-based reader handles plainly written requests and refuses to guess on the rest; the paraphrased cases are where a model has to earn its cost, by catching mismatches the rules miss. CI enforces zero false relaxations for the rule-based reader. A model needs a provider key, so it isn't scored in CI: `scripts/verify_intent_live.py` scores any OpenRouter or NVIDIA NIM model on the same 35 cases, with the same measures.
 
-The web app's agent (which picks investigation tools and writes the briefing) taught the lesson behind this design: on 8 labelled scenarios the rule-based baseline scored 8/8 and the best model 7/8, while every run stayed grounded. A model with nothing to add only adds latency. [Details](docs/model-vs-baseline.md).
+The web app's agent (which picks investigation tools and writes the briefing) taught the lesson behind this design: on 8 labelled scenarios the rule-based baseline scored 8/8 and the best model that wrote its own advice 7/8, while every run stayed grounded. A model with nothing to add only adds latency. [Details](docs/model-vs-baseline.md).
 
 ## Use it from an agent (MCP)
 
@@ -68,7 +68,7 @@ claude mcp add traceintel -- uv --directory /path/to/TraceIntel run python scrip
 | `check_signature_before_signing` | `chain`, `owner`, `typed_data` (EIP-712), optional `user_request`, `explain` |
 | `check_message_before_signing` | `message` (personal_sign / eth_sign), optional `chain`, `user_request` |
 
-All three are read-only: nothing is signed or sent. The web page at `/check` calls the same check through `POST /api/v1/presign`, on rules only. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.7 s (median) and 2 s at the 90th percentile, longer when the provider rate-limits and the client waits it out. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
+All three are read-only: nothing is signed or sent. The web page at `/check` calls the same check through `POST /api/v1/presign`, on rules only. Without a model key everything runs on rules: on mainnet over a free public RPC, a check takes about 0.8 s (median) and 4.7 s at the 90th percentile, including the waits when the provider rate-limits. Full rule list, output format and limits: [docs/presign.md](docs/presign.md).
 
 <details>
 <summary>Example: an unlimited USDC approval to a private-key account</summary>
@@ -79,6 +79,8 @@ All three are read-only: nothing is signed or sent. The web page at `/check` cal
         "to": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
         "data": "0x095ea7b3000000000000000000000000000000000000000000000000000000000000deadffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}}
 ```
+
+The answer, shortened:
 
 ```json
 {
@@ -119,9 +121,9 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 ## Evidence it works
 
 - **75 offline evaluation cases in CI** (`make evaluate`): 49 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **394 tests:** 370 backend (pytest, on SQLite and PostgreSQL in CI), 24 frontend unit tests, 20 Playwright browser tests at four viewports; mypy strict, ruff, ESLint, a Docker smoke test.
+- **444 tests:** 397 backend (pytest, on SQLite and PostgreSQL in CI), 26 frontend unit tests, 21 Playwright browser tests, with the layout checked at four widths; mypy strict, ruff, ESLint, a Docker smoke test.
 - **With a real signer:** `scripts/verify_guard_anvil.py` puts the guard in front of Anvil on a fork of mainnet and sends 15 requests to the real USDC, WETH and Uniswap contracts. All 15 ended as they should, checked on the chain afterwards.
-- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 39 allow, 59 warn, 2 block (unlimited approvals to a private-key account and to a brand-new unknown contract), versus 12 / 81 / 7 on the first release. Before the swap checks it was 52 / 46 / 2: 13 swaps into tokens outside the short list now warn. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
+- **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 recent mainnet approvals and batches: 39 allow, 59 warn, 2 block (an unlimited approval to a private-key account, and an approval of the whole balance to an unknown contract three weeks old), versus 12 / 81 / 7 on the first release. Before the swap checks it was 52 / 46 / 2: 13 swaps into tokens outside the short list now warn. Swaps that pay a third party now warn; unlimited approvals to published protocol contracts no longer do. [Breakdown](docs/presign.md#live-scoreboard).
 
 ## Limitations
 
@@ -134,7 +136,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 
 ## Run locally
 
-Requires Python 3.12, uv, Node 22.12+ and Make. The model features need Linux or macOS (NOOA imports `fcntl`); everything else, including the MCP server, runs on Windows with rule-based fallbacks.
+Requires Python 3.12, uv, Node 22.12+ and Make. The web backend and the evaluations need Linux or macOS (NOOA imports `fcntl`), so use WSL or Docker on Windows. The MCP server and the signing guard also run on Windows itself, on rules only.
 
 ```sh
 cp .env.example .env   # RPC URLs; optional OPENROUTER_API_KEY or NVIDIA_API_KEY

@@ -98,3 +98,13 @@ def test_pre_byzantium_receipt_is_rejected_clearly() -> None:
     old = raw.model_copy(update={"receipt_json": _json.dumps(receipt)})
     with pytest.raises(UnsupportedTransaction, match="Pre-Byzantium"):
         decode_transaction(old)
+
+
+def test_contract_creation_has_no_function_selector() -> None:
+    raw = RawTransaction.model_validate_json(Path("evals/cases/ethereum-recorded.json").read_text())
+    creation = json.loads(raw.transaction_json) | {"to": None, "input": "0x60806040523480"}
+    decoded = decode_transaction(
+        raw.model_copy(update={"transaction_json": json.dumps(creation)})
+    ).transaction
+    assert decoded.selector is None and decoded.function is None
+    assert decoded.calldata == "0x60806040523480"
