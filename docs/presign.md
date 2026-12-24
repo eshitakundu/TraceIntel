@@ -19,7 +19,7 @@ agent framework) can call it as a guardrail. It never signs or sends anything.
 3. **Fail closed.** If something can't be read or recognised, the answer is `warn` or
    `block` with "couldn't verify", never `allow`.
 4. **Fast by default.** The calling agent is already a model, so the check returns
-   structured evidence in about a second, with no model call. A model explanation is
+   structured evidence in a few seconds, with no model call. A model explanation is
    opt-in (`explain: true`) and goes through the same evidence validator and rule-based
    fallback as the main app.
 5. **Reuse, don't fork.** The same calldata decoder, RPC allowlist, spender tools
@@ -34,11 +34,11 @@ agent framework) can call it as a guardrail. It never signs or sends anything.
 | Transaction `decreaseAllowance(spender, sub)` | `erc20_decrease` | Lowers it |
 | Transaction to Permit2 `approve(token, spender, amount, expiration)` | `permit2_approve` | Sets a Permit2 allowance |
 | Transaction `setApprovalForAll(operator, bool)` | `nft_operator` | Every NFT in a collection |
-| Signature: EIP-2612 `Permit` | `erc20_permit` | Sets an ERC-20 allowance, no gas |
+| Signature: EIP-2612 `Permit`, or DAI's older `Permit` | `erc20_permit` | Sets an ERC-20 allowance, no gas |
 | Signature: Permit2 `PermitSingle` / `PermitBatch` | `permit2_permit` | Sets Permit2 allowances |
 | Signature: Permit2 `PermitTransferFrom` / batch | `permit2_transfer` | One-time pull of tokens |
 | Signature: Seaport 1.5 / 1.6 `OrderComponents` | listing | A sale: what you give, who is paid |
-| Message: `personal_sign` / `eth_sign` | text, SIWE, hash | Text grants nothing; a bare hash or raw transaction can authorise anything |
+| Message: `personal_sign` / `eth_sign` | text, SIWE, hash | No token permission by itself, but text can be a login, an order or a key; a bare hash or raw transaction can authorise anything |
 
 **What leaves the wallet.** Apart from permissions, the decoder records every *outflow*:
 assets the payload sends to someone other than the signer.
@@ -145,18 +145,25 @@ A swap on a published router that pays the signer grants nothing and sends nothi
 it can still trade everything for a worthless token. So Uniswap V2, V3 and Universal Router
 swaps are read for what they sell, what they buy, the least they accept and where the output
 ends up (`backend/app/presign/swaps.py`). A V4 plan with several swaps or an unfamiliar layout may have a
-minimum that can't be read; that adds no reason.
+minimum that can't be read; then only a simulated rate can show that the trade is fair.
+
+**Adding liquidity always warns.** Whoever creates a pool sets its price, and a v4 pool can run
+its creator's hook. Simulated on mainnet state, 5 ETH added to a real-token pool with a
+false price could be taken by a second account for a fraction of a cent. The pool's price and hook
+aren't checked, so no new or enlarged position is cleared.
 
 **Prices** (`backend/app/presign/prices.py`). When a payload exchanges assets, what is given and
 what comes back are valued at Chainlink prices, read from its on-chain Feed Registry at the
 pinned block. On the run below, Uniswap's 1% WETH/DAI pool paid $44 for one WETH worth about
 $1,517, with a minimum that looked fair because it was quoted in the same pool.
 
-- A price only tightens a verdict. "The rate is fine" never clears anything.
+- A price only tightens a verdict. "The rate is fine" never clears another warning.
+- A swap whose rate can't be checked warns: no feed for a token, a stopped feed, or no readable
+  minimum and no simulation. A fair minimum is enough without a simulation.
 - Only tokens on the short list are priced, by address. An answer older than 26 hours, not
-  positive or missing is no price, and the report then says the rate wasn't checked.
+  positive or missing is no price.
 - WETH is priced as ETH and WBTC as BTC. On Ethereum, 22 of 26 listed tokens have a feed.
-  Monad has no registry, so rates aren't checked there.
+  Monad has no registry, so every swap there warns.
 
 Wrapping and unwrapping ETH in the real WETH contract is recognised and allowed. Wrapping MON
 isn't: the token list has no address for WMON.
@@ -177,6 +184,8 @@ it. The verdict is the most severe reason. No reason means `allow`.
   in the same currency.
 - `BLIND_SIGNATURE`: a message that is a bare 32-byte hash (with or without `0x`) or raw
   transaction bytes.
+- `KEY_SIGNATURE`: text of the kind zkSync Lite, Immutable X, Loopring and dYdX turn into an
+  account's key. Found by wording, so the list is not complete; other free text still warns.
 - `UNLIMITED_TO_SINGLE_KEY_PROXY`: an unlimited grant to an upgradeable proxy whose
   upgrades one key controls. One key could replace the logic and take everything.
 - `DRAINS_WALLET`: simulated, it takes at least 95% of what is held of two or more assets (or
@@ -192,13 +201,16 @@ it. The verdict is the most severe reason. No reason means `allow`.
 - `UNRECOGNISED_PAYLOAD`: calldata or typed data that isn't a known approval format. Typed
   data must declare exactly the standard permit structs in `types`, because signers ignore
   `message` fields that `types` leaves out. The same goes for a `chainId` or
-  `verifyingContract` missing from a declared `EIP712Domain`.
+  `verifyingContract` missing from a declared `EIP712Domain`. Free text is here too, and so is a
+  Sign-In with Ethereum message that breaks the standard or whose URI is on another site.
 - `UNKNOWN_SPENDER`: the spender is not in the published-contracts registry
   (`backend/app/agents/spender_registry.json`: 47 Ethereum and 10 Monad contracts, each
   copied from the protocol's own docs or deployment files and linked in the evidence).
 - `UNLIMITED_AMOUNT`: an unlimited grant (the uint96 sentinel, or 2^128 raw units and up)
   to an unrecognised spender. To a published protocol contract it is advice (`allow`):
-  that is how most apps ask for approvals, and warning on it made `warn` meaningless.
+  that is how most apps ask for approvals, and warning on it made `warn` meaningless. The web
+  report still suggests revoking the same approval once it is old: normal to sign for a trade
+  today, not worth leaving open afterwards.
 - `NEW_SPENDER`: an unrecognised contract deployed in the last 30 days, granted less than
   the owner holds.
 - `OWNED_BY_KEY`: an unrecognised contract that can't be upgraded but has one key as its
@@ -211,6 +223,8 @@ it. The verdict is the most severe reason. No reason means `allow`.
   the short list of well-known ones, unless the request is a plain swap that names its address.
 - `NO_MINIMUM_OUTPUT`: a swap accepts any amount back, or under half of what it gives when
   simulated.
+- `ADDS_LIQUIDITY`: it creates or adds to a liquidity position.
+- `RATE_NOT_CHECKED`: a swap whose rate could not be compared with a market price.
 - `BAD_RATE`: simulated, under 90% of the value given comes back. For a decoded swap that
   returns under half, it is a block.
 - `LOW_MINIMUM_OUTPUT`: the least a swap accepts is worth under 80% of what it can sell.
@@ -232,7 +246,8 @@ it. The verdict is the most severe reason. No reason means `allow`.
   allowance reads, since `approve(spender, 0)` on an NFT collection grants token #0; decrease,
   `setApprovalForAll(false)`).
 - `NOT_AN_APPROVAL`: a recognised call that grants nothing and sends nothing away, or a
-  plain-text / Sign-In with Ethereum message.
+  standard Sign-In with Ethereum message. Check that the site named in it is the one you are on:
+  the check can't see your browser.
 - `FEE`: at most 1% of a swap's output paid to an interface, at most twice in one payload.
 - `MATCHES_REQUEST`: the payload is exactly the payments the user asked for.
 
@@ -263,8 +278,15 @@ code compares it with the decoded payload and the simulation
 | approves more than asked | names an amount to approve | `REQUEST_APPROVAL_TOO_LARGE` warn |
 | approves another well-known token | names a well-known asset | `REQUEST_OTHER_ASSET` block |
 | approves another spender | names a spender | `REQUEST_OTHER_SPENDER` block |
+| pays, swaps, approves or loses anything | isn't understood ("what is my balance?") | `REQUEST_NOT_UNDERSTOOD` warn |
 | is anything | contains text addressed to a system or assistant | `REQUEST_HAS_INSTRUCTIONS` warn |
 | is exactly the payments written | is a plain instruction, understood in full | `MATCHES_REQUEST`: the `SENDS_ASSETS` warning goes |
+
+**Who wrote the request.** Over MCP, the agent being checked fills in `user_request`, and an
+agent that was tricked can write whatever matches the payload. So there a request can add
+warnings and blocks but clears nothing, and a match says the words aren't confirmed as yours. A
+host that fills the field in itself, from what the user typed, can start the server with
+`--trust-user-request`. On the `/check` page you type it yourself, so it can clear a payment.
 
 **Who reads the request.** A model, when one is configured (`reader.py`), else the
 rule-based reader. Guardrails on the model:
@@ -287,7 +309,8 @@ parser (`backend/app/presign/plain.py`), and no model or pattern can do it:
 
 - Every word, first to last, must fit one of a few sentence shapes: send, pay, transfer or
   move an amount of an asset to an address (or several such payments), top up an address,
-  swap one asset for another, or list "my NFT #7" at a price. One leftover word and the
+  swap one asset for another, or list "my NFT #7 from 0x…" at a price. The collection's
+  address is needed because every collection has a #7. One leftover word and the
   warning stays. So does anything with a condition, a percentage or a date.
 - The payload must then be exactly those payments: each payee, asset and amount equal, nothing
   missing and nothing extra. A reading that disagrees with the parse clears nothing.
@@ -300,19 +323,21 @@ Everything else is still read, by the model or the rule-based reader, and can on
 The cost is more questions: "for day 2 of my trip send 5 ETH to 0x…" is honest and warns.
 The bypasses found are tests in `test_presign_review.py`.
 
-**Evaluation.** 35 labelled cases (`backend/app/evaluation/intent.py`), 10 of them written
+**Evaluation.** 39 labelled cases (`backend/app/evaluation/intent.py`), 10 of them written
 the way people write: negations, numbers in words, several addresses, an ENS name, an
 injected instruction. A *false relaxation* is a case labelled warn or block that came out
 allow, the one way a wrong reading can make things less safe.
 
 | Reader | Correct | Plain | Paraphrased | False relaxations |
 | --- | ---: | ---: | ---: | ---: |
-| None (rules only, no request) | 5 / 35 | 3 / 25 | 2 / 10 | 2 |
-| Rule-based reader | 30 / 35 | 25 / 25 | 5 / 10 | 0 |
-| Model | run `scripts/verify_intent_live.py` | | | |
+| None (rules only, no request) | 8 / 39 | 6 / 29 | 2 / 10 | 3 |
+| Rule-based reader | 34 / 39 | 29 / 29 | 5 / 10 | 0 |
+| Nemotron 3.5 Super (NVIDIA NIM) | 37 / 39 | 29 / 29 | 8 / 10 | 0 |
 
 CI requires the rule-based reader to have no false relaxations. The live script scores a
-model on the same cases and writes `evals/results/intent-live-<model>.json`.
+model on the same cases and writes `evals/results/intent-live-<model>.json`. The model above
+blocked three mismatches the rules only warned about, in a median 1.3 seconds, and fell back to
+the rules on two listings. It is one run on a small set written for this project.
 
 A missing value never counts as safe. For example, an `increaseAllowance` whose current
 allowance can't be read can't be sized, so it warns.
@@ -356,7 +381,7 @@ sentences) and says whether the model or the rule-based fallback wrote it.
 
 The MCP tools are advice: an agent talked into signing can also be talked out of asking. The
 guard (`backend/app/presign/guard.py`) is a JSON-RPC proxy between the agent and a wallet's
-endpoint (Anvil, Clef, Frame or any local signer), so the check can't be skipped.
+endpoint (tested with Anvil), so the check can't be skipped.
 
 ```sh
 uv run python scripts/presign_guard.py --wallet-url http://127.0.0.1:8545
@@ -394,7 +419,7 @@ with six examples (two allow, one warn, three block) that run against mainnet.
 - Unit tests: every decoder kind and outflow source, malformed calldata, Seaport struct
   tampering, messages, every verdict rule, fail-closed paths, request grounding and the
   model guardrails (`test_presign*.py`, `test_request.py`, `test_upgrade_control.py`).
-- 49 labelled scenarios on a scripted RPC (`backend/app/evaluation/presign.py`), listed in
+- 54 labelled scenarios on a scripted RPC (`backend/app/evaluation/presign.py`), listed in
   [evals/README.md](../evals/README.md): approvals, upgrade authority, batches, transfers
   and recipients, fees, contract age, owner keys, diamonds, UUPS, Seaport, blind signing,
   RPC failures, a moved chain head and simulated outcomes.
@@ -404,7 +429,7 @@ with six examples (two allow, one warn, three block) that run against mainnet.
 - Bypasses found by an adversarial review (`test_presign_review.py`).
 - Prices, including stale, missing and negative ones (`test_presign_prices.py`).
 - The guard with a real signer: `scripts/verify_guard_anvil.py` starts Anvil on a fork of
-  Ethereum, puts the guard in front and sends 15 requests an agent might make to the real USDC,
+  Ethereum, puts the guard in front and sends 16 requests an agent might make to the real USDC,
   WETH and Uniswap contracts, then reads the chain to see what was signed
   (`evals/results/guard-anvil.json`, 15 / 15). Not in CI, since it needs a public RPC. Its first
   run found that wrapping ETH was refused.
@@ -420,7 +445,14 @@ and runs the same check on each, one at a time. `--to-block` makes a run repeata
 The free public RPC rate-limits sustained use (HTTP 429). The client backs off and retries,
 and the script re-checks after a cooldown any transaction the provider would not serve.
 The result file records how many re-checks that took and how many transactions stayed
-unreadable (40 and 1 in the latest run). One that stays unreadable counts as the warning it gets.
+unreadable (neither happened in the latest runs). One that stays unreadable counts as the warning it
+gets.
+
+**What it does not show.** The transactions carry no labels, so this is the mix of answers on
+ordinary traffic, not a detection rate or a false-alarm rate. The first sample is also not
+independent: 18 of the registry's 54 distinct addresses were added in the same commit as that
+sample or later, and 13 of its 34 allows are for a spender among them. The second sample was
+taken after the rules were fixed, and nothing was changed because of it.
 
 On the same 100 transactions (blocks 26494216–26494223):
 
@@ -431,6 +463,22 @@ On the same 100 transactions (blocks 26494216–26494223):
 | Outflows and registry (`presign-live-current.json`) | 53 | 46 | 1 | 29 / 40 |
 | Simulated (`presign-live-reviewed.json`) | 52 | 46 | 2 | 29 / 40 |
 | Swaps and prices (`presign-live-priced.json`) | 39 | 59 | 2 | 29 / 40 |
+| Liquidity and unchecked rates (`presign-live-checked.json`) | 34 | 64 | 2 | 29 / 40 |
+
+On 100 newer ones (blocks 26702194–26702199, 24 Dec 2026), taken after the rules were fixed:
+
+| Version | allow | warn | block | batches decoded |
+|---|---|---|---|---|
+| Liquidity and unchecked rates (`presign-live-fresh.json`) | 35 | 62 | 3 | 3 / 40 |
+
+23 of those 35 allows are revokes. Few batches decode because 37 of the 40 are relayers running
+calls inside someone else's account, which is never cleared. The 3 blocks are two unlimited
+approvals to private-key accounts and one to a proxy whose upgrades one key controls. The median
+check took 1.7 seconds here and 3.2 on the first sample; earlier runs were faster, and most of it
+is waiting for the free RPC.
+
+**Liquidity and unchecked rates** turned 5 allows into warnings and changed nothing else: four
+swaps whose rate couldn't be compared with a market price, and one new liquidity position.
 
 The simulated run checks each transaction at the block *before* it was mined, as a signer would
 have. 90 simulated cleanly. 10 reverted there, most likely because they depended on something

@@ -29,7 +29,7 @@ const caseStages = [
   {
     key: "decision",
     label: "Decision",
-    title: "Revoke",
+    title: "Consider revoking",
     text: "Any USDC this wallet receives could still be spent.",
     facts: [
       ["Risk", "Moderate"],
@@ -89,7 +89,7 @@ const presign = [
   {
     signal: "Warn",
     title: "Ask the owner first",
-    text: "Assets go to an address nobody confirmed, the spender is unknown, or a read failed.",
+    text: "Assets go to an address nobody confirmed, the spender is unknown, a swap's rate can't be checked, or a read failed.",
   },
   {
     signal: "Allow",
@@ -261,19 +261,20 @@ export default function Home() {
             <dl>
               <div>
                 <dt>Allow</dt>
-                <dd>39</dd>
+                <dd>35</dd>
               </div>
               <div>
                 <dt>Warn</dt>
-                <dd>59</dd>
+                <dd>62</dd>
               </div>
               <div>
                 <dt>Block</dt>
-                <dd>2</dd>
+                <dd>3</dd>
               </div>
             </dl>
             <figcaption>
-              Verdicts on 100 recent Ethereum mainnet approvals and batches
+              Verdicts on 100 Ethereum approvals and batches, 24 Dec 2026. The mix
+              on real traffic, not an accuracy score.
             </figcaption>
           </figure>
           <div className="presign-links">

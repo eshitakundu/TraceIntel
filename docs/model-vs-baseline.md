@@ -49,7 +49,7 @@ Two lessons:
 
 That is why fixed rules give every pre-sign verdict. A model may read the user's request into
 fields that the rules compare, which can only tighten the verdict. The agent calling it is
-already a model, so it gets structured evidence in about a second and decides how to word
+already a model, so it gets structured evidence in a few seconds and decides how to word
 it. `explain: true` is opt-in, and even then the model only picks claim IDs and can't
 change the verdict.
 

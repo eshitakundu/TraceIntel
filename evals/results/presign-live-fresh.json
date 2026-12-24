@@ -1,0 +1,2761 @@
+{
+ "date": "2026-12-24",
+ "chain": "ethereum",
+ "blocks": [
+  26702194,
+  26702199
+ ],
+ "note": "Mined transactions, each checked against the block before the one that mined it.",
+ "summary": {
+  "simulated": {
+   "ok": 100
+  },
+  "duration_ms": {
+   "median": 1717,
+   "p90": 4269
+  },
+  "verdicts": {
+   "allow": 35,
+   "warn": 62,
+   "block": 3
+  },
+  "by_group": {
+   "approval": {
+    "allow": 35,
+    "warn": 22,
+    "block": 3
+   },
+   "batch": {
+    "warn": 40
+   }
+  },
+  "rules": {
+   "UNRECOGNISED_PAYLOAD": 37,
+   "UNKNOWN_SPENDER": 25,
+   "REDUCES_EXPOSURE": 23,
+   "UNLIMITED_AMOUNT": 16,
+   "OWNED_BY_KEY": 4,
+   "UNKNOWN_OUTPUT_TOKEN": 3,
+   "NOT_AN_APPROVAL": 3,
+   "SPENDER_IS_KEY": 2,
+   "UPGRADEABLE_SPENDER": 1,
+   "UNLIMITED_TO_SINGLE_KEY_PROXY": 1,
+   "NEW_SPENDER": 1
+  },
+  "batches_fully_decoded": 3
+ },
+ "provider": {
+  "rechecked_after_throttling": 0,
+  "still_unreadable": 0
+ },
+ "cases": [
+  {
+   "hash": "0x4ab8dbddcef9056d712b27ec01db6e6ec0f8cf9c34625956e895d3df978a2ce6",
+   "block": 26702199,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4994,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5babb8d8e0f827dc65c8df301463d56a2cba0024c1251db85e681e0c645e9020",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes,bytes[],uint256)",
+   "to": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+   "decoded": "no_approval",
+   "note": "Universal Router execute(bytes,bytes[],uint256): none of its 1 inner calls grants a token permission.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_OUTPUT_TOKEN",
+    "NOT_AN_APPROVAL"
+   ],
+   "reasons": [
+    "This buys 0xb10c\u20266f45, which is not on TraceIntel's short list of well-known tokens. Anyone can create a worthless token with a familiar name: check this address."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [
+    "out token 0x40aaf75454036bed56f3266ccf18f6b7befd6aca",
+    "in token 0xb10cb07ca2cdac77fbb5707f6690301f9d036f45"
+   ],
+   "duration_ms": 1344,
+   "gaps": 1,
+   "unreadable": false
+  },
+  {
+   "hash": "0xd2238ebf83bc96ab9cab8746c5b809c9604241a65f393c6ef54b709f34fc4124",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes,bytes[],uint256)",
+   "to": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+   "decoded": "no_approval",
+   "note": "Universal Router execute(bytes,bytes[],uint256): none of its 1 inner calls grants a token permission.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_OUTPUT_TOKEN",
+    "NOT_AN_APPROVAL"
+   ],
+   "reasons": [
+    "This buys 0x9566\u20261885, which is not on TraceIntel's short list of well-known tokens. Anyone can create a worthless token with a familiar name: check this address."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [
+    "out token 0xf7e945fce8f19302aacc7e1418b0a0bdef89327b",
+    "in token 0x95669a6589a81a6704bab1020722d0c405841885"
+   ],
+   "duration_ms": 1206,
+   "gaps": 1,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5ebd19b5283ba8849b7e0d1a379a7eb09e5149ad76a378a732f2168838cea09b",
+   "block": 26702199,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xb4769e9c5be31199a25ecd1b0c6609183fa72521"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xb476\u20262521 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xb476\u20262521 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3572,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x6e08fe58932aa8ab4f7423e5f24f319b658f9a6c126737a7ee5a3b46d29b8a32",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x8fe33b72630ee8b54d3d95ea10cf836ca732911c",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1207,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xb851eb083a0a09e70a698fa2cedfabf2adde78e77de2799ea104d6a95bd8cbd6",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xba3cd8b298035c9485b179b050e32aeb44b90e71",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1323,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0f2ee726783865a2634b8349f9a631fd5db33f745b1b3080d2e858a7621ef4cf",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes,bytes[],uint256)",
+   "to": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+   "decoded": "no_approval",
+   "note": "Universal Router execute(bytes,bytes[],uint256): none of its 2 inner calls grants a token permission.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_OUTPUT_TOKEN",
+    "NOT_AN_APPROVAL"
+   ],
+   "reasons": [
+    "This buys 0x6ee6\u20269b10, which is not on TraceIntel's short list of well-known tokens. Anyone can create a worthless token with a familiar name: check this address."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [
+    "out native",
+    "in token 0x6ee632df091985e8ca008757590fab927b2e9b10"
+   ],
+   "duration_ms": 1619,
+   "gaps": 1,
+   "unreadable": false
+  },
+  {
+   "hash": "0xc0eb98dcc7922004b59fe54293aeb82104a629d20dfcede1c16a9b25da684413",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x067d15dd543a1561742094ea8b7a0235bab08efc",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1427,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x2db215719eb8835b589b6063fcac9adb0109c22facf3da51ba6895c3acaa6818",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x9f6d7155032971de8975c5dd59dfc9a07c73edc9",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1447,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x3f17c65d37f8ff079a887665602812c99698f6a6301d0d5d2776a8c4935653b7",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xa0fa644397fa4c0e0ae59acd0bf48c3d57a00f30",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1430,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x4cafb855b2bcadca159edaf430edee267bde96a43b82fb18a14f655d845da32f",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x82b55270c0756f52cd0e4d50ca11ab2946b8acd9",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1717,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x742234ccff451b2446ff1c0c7e70433bc0085623412a94bcfb6c2e67e8d688e9",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x0fc0e991da7187dd3f91ec9f808699cfbe8e92a2",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1268,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xd946982d2f8e62cb4b83f33145c55af1201764204e30a36ce307e3edd62d55e5",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x028d65e00d68c879161ffb1c8fb82af3b82683ae",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1551,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xa33a324707c9621f765969e10c2b69873c91b2f4ceb6f871cb0ccbb482ae663c",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x56ddb899713df10f90cdb6651fc43d99f1993103",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1563,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xca6b42e5ada7706dddbf0490cb1431948d1147bab66ef15c5acc5e21dbdca2f7",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x94585f8be842f18cb4277e5bb63295485d4255b4",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1742,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x399168847d2d8db470e6149c404f07c5fe04f477608b923615decc07e1d7abc2",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x70df01bcd6ac206816a0df621de9adf85a32134a",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1542,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xbec7b568c37566ebb6dce6b48203e1d89d968fcfe140636d3f06185780114981",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x5455385dff862291619f34ba867acceefbf4b8fa",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1649,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x08f3359876611b4a520ad62f7f5bafd1845dc0b01e9aa07159677dbd6b03a4c6",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xd2d704acfbfe1b6dd25b35a8914847415617e833",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1416,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xc19b541fafaa77524f6b0ad9b0d350b7638e00190d0c571ec84e61628fd73362",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x3d82ad853ff38588ccb1342a3795827fe2730a1f",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2312,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x2f9776b388142c6a43e56a4d1f1cb1dd7a65f687c6fd571df5bb8c386d37f10d",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x5217dbbeda0352040a74edec89e67c9ce6e8a50b",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1655,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xcef3efed3042c7cca9018eca81282a67ba66e8d1b784bf14adf95e4971eabbbf",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xe8e905c17c99889a3a9899925defb4400062a8d8",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2181,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xef044689a419f6209d649c7c27b417a8fef480244d77d838203ba252feea6974",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x903f67bf8ef0e370bf07c281135e343d94bb131a",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2261,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x223022117e176851b30b302c74be520cc0a4c12e023f342423e3b88810ff74ae",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xa81b3934a6cd2a244fa5a9bf5327ab6b097b4b92",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1282,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x53b240279ecf2244c4baf13ae683601e247abc97ee38b22b1f450e68a2894863",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xc8129c73f1e60f2a989a32828c9c08582d9163c6",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1262,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5434e624ee510a2a8bf9114f20e66a875964d4e9ac9c2e5127bc5185d7a22c06",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xc26af7eebe6dfe2666e55fcf9da7d9c64111ae98",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3606,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x54668d40e99ac2b8a7ddda894bccd190a236a14da9ee65ac8297f467dd5ee766",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x12620415176c5386a874fa5902e111da93fe4a62",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1846,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xcd732fd7676cfd7c348c8eea81576f90345a89aa013efeabc314fa6ac35e7e15",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x2b78c1f031091810372cc4af5c7a6667d4e14a6e",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1438,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xb2cf07a722dec51a94b32e84e96a1a668aa9c889a763807d2bcfc567294c0bfe",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x62c4ba4c52a759a5f832abf14b6e60814e2cd415",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1450,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5eab9b20bfb498611af05694b415bc2698502df9782c4f0d43df7ad03bf72d66",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x1183580886e316bde709922ddb50a4dc47da834c",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1452,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xad137adedcd7dc84292fe14a70e7e449294a16c15f9cf29009fd98036ee5398a",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xfe6ed1dbc35d86b3d0f4686349dfba0cd7b8d406",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1930,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x7cea7f4fda53a2786231a1d449b77dea66fbff9a5e13ef48f4e0e16e1c9b7380",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xeab234d686271c9cc6653b6be23567d484b3cad0",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2470,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x4b4883477a24f5d443b08d3fafc16d515a8421dda60ad1734c12534301712240",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x70981c5ce1e2530976ac82288be5b11f1fa55aa5",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2421,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xd8cfe92219e2d419a32c3e9820c7bb796403055ee0b8f188db45eacbaba3579c",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xc6f6e6faa1c300a6373cdff6e94e26b6a1367e23",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1619,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x55c798c3a72aa03c493c38b17a457404b9c2739dd7ffa1cca96fc87ebf084c23",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x8f692b2fd2fdf706202e381bcd9cd07783e9a352",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1488,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x91668f2b0988d83058ac907c7437fed95039f0da411ef9d99eb9e58b0c5eb544",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x0c00632015493aeb1f18859c88d01b900acc5bf3",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1229,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x3819b49f85782e10ac86e91c6c6def0788437ff731ea9886fdce4c47bb488dc3",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xeaab032d4acbb1ca52cf8bb62b6076acd2faf76c",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1796,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xfd95a95b39adf5df322f1858aafd7a010735ef8d026611b2598ffc05e926bfa8",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xe66b9fe64752a283c47afc9049075ea5ca63a7cf",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1428,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xc2f2cccc37ede74650095f044d1a85518962212d9b3b6c5014353340f9567140",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xd054815ea6ffef84aa1f8ffab7e72d0ea9780f50",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1429,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5a7b4fe6c75a7018391c58185107eec81852d02961537a5b7671bdbee8756657",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xd9932821db59d31f3362c38b7678327cf523941a",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2389,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5f29e0b2ff6c845147d9251051208c469988085a0ac9085d3674f153110a9e69",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0xf2bdae08b968d082503f9bb9671986eb6514430e",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1389,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xc307f63e427220bdd013645bbc249c3edd5a08c6050022f7a17975c0dbc67524",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x32ef276463753a02463ce326baee902bfd62e44a",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1655,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xdceb5f9f93cb1067f90b9b733e5055124baea018572962c93e67cfa9a5cc410b",
+   "block": 26702199,
+   "group": "batch",
+   "function": "execute(bytes32,bytes)",
+   "to": "0x2ed4bbbf4e2c4ccba62d2b3a18656f2f6a86ac6c",
+   "decoded": "unrecognised",
+   "note": "execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected.",
+   "partial": false,
+   "kinds": [],
+   "spenders": [],
+   "verdict": "warn",
+   "rules": [
+    "UNRECOGNISED_PAYLOAD"
+   ],
+   "reasons": [
+    "Could not verify: execute(bytes32,bytes) sent to another account runs its calls as that account; they are not inspected."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1818,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xc4d68e751939c52a7bcdc2bea32a92284720b2894a62d14c489bf81f334b642b",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xd1d2eb1b1e90b638588728b4130137d262c87cae",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 5388,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x2b763a78f26339b7d5281dfdbfd547e9157de9481e7b63c93d92db6abe48fdcd",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xa6f6e791c0152fb983162a216bfa9229e30896c6"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1205,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0966ac13b5ccbff6a7af2219dd693ff1ecad0b36048bd1007eb5e0f59f2ffb5a",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xa6f6e791c0152fb983162a216bfa9229e30896c6"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "OWNED_BY_KEY",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0xa6f6\u202696c6 cannot be upgraded, but one key owns it, and owner-only code may be able to move what you approve.",
+    "Spender 0xa6f6\u202696c6 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4465,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xaa7e52877a636c278a2cba7c455db116c9eb69748c535b92e5eda3c8c33b69c1",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xaaa9214f675316182eaa21c85f0ca99160cc3aaa",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x0439e60f02a8900a951603950d8d4527f400c3f1"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4072,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xcb8e441312212a8c311aeeb640dbecf866bbb07477f2c9f796b1ca59dc32ec66",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x6b175474e89094c44da98b954eedeac495271d0f",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x709de0b97e369661c99ad54f2b858139897d3dba"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x709d\u20263dba is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4036,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x54e28037ee21c0d350e4700f71dc66a2405d42454f84704e11b299c4dca2cdf9",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xb4769e9c5be31199a25ecd1b0c6609183fa72521"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0xb476\u20262521 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4017,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x3d09ad8b985b50b96b71c91c198f776923018db146178d85bdf7423593131500",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xe343167631d89b6ffc58b88d6b7fb0228795491d",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x02e5be68d46dac0b524905bff209cf47ee6db2a9"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x02e5\u2026b2a9 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3446,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x04feed6f3fddde91787d936971ea89ed2b681ba8edc63a94c39e4d5f8b761970",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xc3c54deb984e847949cb0400e0bada8103e1f069"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xc3c5\u2026f069 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xc3c5\u2026f069 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3601,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0a2819efc8449afac48a4435b0dc55ef3a2c357d61d3a8e016b863682f9c39b8",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x1b6257cae4192e62b629efca21771be3d759183d"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "OWNED_BY_KEY",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x1b62\u2026183d cannot be upgraded, but one key owns it, and owner-only code may be able to move what you approve.",
+    "Spender 0x1b62\u2026183d is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 6437,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x7cca6783aad7f12100f5e20272509dc5ecdd0d02046dcd5e86caeb3a80e9c620",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x93197d89a79b8fb22573dc478ecfa65a9e830179",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1306,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x9c650280cbc858a5776bc4c94df5e66f30a334fb2a0d62976db5e66645563ebf",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x8e1ce8013262fadeee1292c814cc8b6a6a336920",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1483,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x9dd540296f06321ee58932b66441b18a0a48d013fa57b0e6a2311806f5b2b140",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x62e3b3c557c792c4a70765b3cdb5b56b1879f82d",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1561,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x8d916674a6256e7bf2327782e5ba7c9e32d893608c62bf13cf2722729bbc27fb",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xd86830e9c56785e2b703eb0029ae71a943e4d442",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1345,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0e13364e17e8ba752592d6c5031f09c47a1925bd031759cc56b7b9f12765e4bb",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x5e90a85837c4588a1a6107b8c620342d3a57fd53",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1463,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x717d8934af4841d7910c871c3dce1e4354e3480fa9fcf6efbc974621baf48076",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xb6f41bf954af3c77986abf3bfbf50758342444fa",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1229,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0980e16f8a37f761b458e299742fd885f0e1510cb1fdfe35ee62647259c682dc",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x2f375317393721ec80468422b5b07ad3a9389e19",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1395,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x7e7e914e1b3ed12254f30a64297231d66d520a36b8ec77422adbb9b8cb7f6f01",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x8728b4190a048ee2236f21e8288f7dda8fcf7508",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1558,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x346a946c9e680354f2f8c4de49627227bdef0d504bbcec2496ee313a1ae01475",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x916b2aff900d06c526b4935f999462b65f1a24fe",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1400,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x11e61c46cba6a93ce148d2e0f24ead6c1e0c778086323a48fcec46ddec9281a9",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x8bbf486a9f2b535c4ef09c665a807859cfe92d83",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1245,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x2863e29426d1353192e329f71b2519a2a3486801d283c0df99cf989d7074c8e3",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x4d4574f50dd8b9dbe623cf329dcc78d76935e610",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1261,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xa2b655c124c86ffac57fec63850ebfe68a3d0617bdd261a3ba8b9dc41a330d21",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xc0f8861a226acc81ad9135b03bb650c77d07a047",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1251,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xcaa56e81013e535c653093bfc408adb4d2fe86bafed54c9a433ffed5b0c61f59",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x404cbb1adc1524c3841b3f7df1e77290efb00540",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1412,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x8646809138875510711fa198fbfac996b9b7d026e02e71a6f70a9d85be507005",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x95af4af910c28e8ece4512bfe46f1f33687424ce",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1270,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xbcbd5ab3e1f1a73ed670f6ac09c48933d795d18448b9c25e553e0ee300f8888a",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xc92e8bdf79f0507f65a392b0ab4667716bfe0110"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1352,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xb5b221e9e687762925868342b3a9eb06e96f15e01491c291f59c7535ea7405dc",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf0db65d17e30a966c2ae6a21f6bba71cea6e9754",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1293,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xfc3ac66e59d21180b1b5e8793d77714c8bf2a3d3076bc8e78ae7b4ca832ee6f5",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x28b5a0e9c621a5badaa536219b3a228c8168cf5d"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UPGRADEABLE_SPENDER",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x28b5\u2026cf5d is upgradeable and its upgrade authority is a single key.",
+    "Spender 0x28b5\u2026cf5d is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3124,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x17d3fb4799a7828a0565935573cd207c59e676ce21ad971f75e0c12985d4d6a9",
+   "block": 26702198,
+   "group": "approval",
+   "function": "setApprovalForAll(address,bool)",
+   "to": "0x0b22fe0a2995c5389ac093400e52471dca8bb48a",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "nft_operator"
+   ],
+   "spenders": [
+    "0x1e0049783f008a0085193e00003d00cd54003c71"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2929,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xa4ad379d055a8e6bc5920e547d6a57798333843deb4863533003048a059d9b33",
+   "block": 26702198,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x8292bb45bf1ee4d140127049757c2e0ff06317ed",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x6131b5fae19ea4f9d964eac0408e4408b66337b5"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3458,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5757d87bf9cca3987c01a80f0555751d44567bad412ae4b9d70f30924b85f7ed",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x4cd00e387622c35bddb9b4c962c136462338bc31"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "OWNED_BY_KEY",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x4cd0\u2026bc31 cannot be upgraded, but one key owns it, and owner-only code may be able to move what you approve.",
+    "Spender 0x4cd0\u2026bc31 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4137,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x1b1760175d85683beea5b9a5f13cee8d7968525627e9a07de48da102163917cc",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x303edd4558e28ebc1ce0fa3bdfe9598b45f84deb",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1371,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x47b73f5f61ed5f3a34cfa983def07d768d7f645f384168f086cca6ed17c5ca0b",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xb4769e9c5be31199a25ecd1b0c6609183fa72521"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0xb476\u20262521 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 5654,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x1652ace2cccdb441f807c6ac638b268bc2bd8552508b8e4350a8338c8219006d",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xfed863b6a995be69c2bbc5089bcda5414793ce24",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x5567954cd026cebfe486062cb75848e0f1c12e58"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1415,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0e135a19fcbaf56e2e39b40264a9ad4970037005fc2e43fbf792a64478d0fc6d",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x0439e60f02a8900a951603950d8d4527f400c3f1"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3764,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x18e7aa89fdbf5b24a418568ee344a663e8223b6f77dc26e6066c45b30b29f037",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xaaee1a9723aadb7afa2810263653a34ba2c21c7a",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xb300000b72deaeb607a12d5f54773d1c19c7028d"
+   ],
+   "verdict": "block",
+   "rules": [
+    "UNLIMITED_TO_SINGLE_KEY_PROXY",
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "An unlimited grant to 0xb300\u2026028d, an upgradeable proxy whose upgrades one key controls: that key could swap in new logic and take everything approved.",
+    "Spender 0xb300\u2026028d is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xb300\u2026028d is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 5462,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x335373d04685349416538b6aa236b350c7db38daedd45245d22d2502cfa7fab5",
+   "block": 26702197,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x419864f378b30ddf2b6b97e396022dd476515df6",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3622,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x38e813359f1be09dfa495875e2c662b83b5461d554309fcf364d454f193db98d",
+   "block": 26702196,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x63c79fccd0a21e4a4d87056a0efe3b85d8c373d4"
+   ],
+   "verdict": "block",
+   "rules": [
+    "SPENDER_IS_KEY",
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0x63c7\u202673d4 is a private-key account, not a contract: whoever holds the key could move the tokens at any time.",
+    "Spender 0x63c7\u202673d4 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0x63c7\u202673d4 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2068,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x9c50441e705de7bfce0c4b4887f0d0cd459e6cb31a59ac6a9bd46307b64ba713",
+   "block": 26702196,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x45804880de22913dafe09f4980848ece6ecbaf78",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xc92e8bdf79f0507f65a392b0ab4667716bfe0110"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3242,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xa29daacf1bf29889dd0d3be9a13193f762e109eb7d10c84c07a0acad8105ad8c",
+   "block": 26702196,
+   "group": "approval",
+   "function": "setApprovalForAll(address,bool)",
+   "to": "0x4135063dc85190660ed08790f59bc711d8b404c0",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "nft_operator"
+   ],
+   "spenders": [
+    "0x1e0049783f008a0085193e00003d00cd54003c71"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3150,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x0adf4b38c699697eabade644eecbd5370b489bd1773cf3db0363f5004503514e",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xda83c1e966bc993411b09d3ecbe33750349f7233"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "NEW_SPENDER",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0xda83\u20267233 is a contract deployed 15.7 days ago that TraceIntel does not recognise.",
+    "Spender 0xda83\u20267233 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 9088,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x6abf22356315bce123fca9652f6337bdfa1bbeb40055cbf83123a5953796c513",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x69460570c93f9de5e2edbc3052bf10125f0ca22d"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 5537,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5cad652857ff52f4e872256faa4063cf07034222a45d7c7b7e725f51ce579946",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x663dc15d3c1ac63ff12e45ab68fea3f0a883c251"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0x663d\u2026c251 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0x663d\u2026c251 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 5946,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x1514d042d82c6fae386360a2003954511bcad17163f61d53cec3a3153903395f",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xfee067d64e25745f06bfb62d5af1a7b8cc7e236b",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1231,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x5c7681de56da2c48470cf2428e9994f0bf1ba46e76afa78188e840c1447ab962",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x95ad53e32942c0cf9fd60208964782af8bedb709",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1394,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xce056cde236924979f0e81f58cb5b49e0eced60d13538f63b72b3dae420c3db4",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0x8680c7412ea0530abded7b3a4052ab793c7fc87a",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x40aa958dd87fc8305b97f2ba922cddca374bcd7f"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1166,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x1c8bfc844c237b7f5646aa955180b2cc2efc93960a98a1082adc0a77f6e21980",
+   "block": 26702195,
+   "group": "approval",
+   "function": "approve(address,address,uint160,uint48)",
+   "to": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "permit2_approve"
+   ],
+   "spenders": [
+    "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 2855,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x9e0164da5186c81c79d51110751838ed02fa08ed57ad43bb9fd61141ac354854",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xda83c1e966bc993411b09d3ecbe33750349f7233"
+   ],
+   "verdict": "allow",
+   "rules": [
+    "REDUCES_EXPOSURE"
+   ],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1164,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x7289d1261f0351d62a314c96603770e0f1b5bbaf209951a411905db5273bae31",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x4cd00e387622c35bddb9b4c962c136462338bc31"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "OWNED_BY_KEY",
+    "UNKNOWN_SPENDER"
+   ],
+   "reasons": [
+    "Spender 0x4cd0\u2026bc31 cannot be upgraded, but one key owns it, and owner-only code may be able to move what you approve.",
+    "Spender 0x4cd0\u2026bc31 is not a recognised protocol contract. Confirm it is the contract you meant to use."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3772,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x4a75d693bfa050307191c4c49efee71eb4db4b4dee639c14b572f92b2c119860",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x111111125421ca6dc452d289314280a0f8842a65"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 4269,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x887fade649bae97e3c3ef1e0be35becaf4132a75ee3926fd1b014795ef86a363",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xaea46a60368a7bd060eec7df8cba43b7ef41ad85",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x1a1c87d9a6f55d3bbb064bff1059ad37b6bdc097"
+   ],
+   "verdict": "block",
+   "rules": [
+    "SPENDER_IS_KEY",
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0x1a1c\u2026c097 is a private-key account, not a contract: whoever holds the key could move the tokens at any time.",
+    "Spender 0x1a1c\u2026c097 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0x1a1c\u2026c097 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 1897,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x62cc3ed1a486af5d6463e633b70205d2ec468c87d195ee2b75d3bd0e48ac2a33",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0x5567954cd026cebfe486062cb75848e0f1c12e58"
+   ],
+   "verdict": "allow",
+   "rules": [],
+   "reasons": [],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3758,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xacd88ca3b6e810b6fec5de493fa7c6e39c97c5f43b66f1c39135ba1fe4e9e820",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3820,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xebd937585641e53471d10825b61367e911f038d7b28c9e7a2092147ca967495f",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3353,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x6282afb4d56ddec6d8a84f7a9d4d546ee1efd2e91e5b3ed4d086d107478f6300",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3386,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x7e3bb70bc2695fb5f31a7e23d245e67be609caa1ecfa461720223ebf020bc55a",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3516,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0x22254279652be8515a926d3b6ae816707cfe6bc8fff9c66a567fed3832b27e5c",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3479,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xfb5b5aba1995d74bdfc6de5f7ed5e0cd510fdd934ca8c8789716a85f1b88f76b",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3521,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xe5bcaccef339b60e2fcbcdc6507914153fe425c7df8aae159bd58975c50a63e7",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3807,
+   "gaps": 0,
+   "unreadable": false
+  },
+  {
+   "hash": "0xaae5e5a71638cd5cedd84baecf8bfc0938a89a242faad5e8422ade726209110a",
+   "block": 26702194,
+   "group": "approval",
+   "function": "approve(address,uint256)",
+   "to": "0xf60789f731ccbaa53158824fc79e5f49f44d4fa1",
+   "decoded": "recognised",
+   "note": "",
+   "partial": false,
+   "kinds": [
+    "erc20_approve"
+   ],
+   "spenders": [
+    "0xdfa8ead9129d2053f307e9370570a33118619ea0"
+   ],
+   "verdict": "warn",
+   "rules": [
+    "UNKNOWN_SPENDER",
+    "UNLIMITED_AMOUNT"
+   ],
+   "reasons": [
+    "Spender 0xdfa8\u20269ea0 is not a recognised protocol contract. Confirm it is the contract you meant to use.",
+    "The grant to 0xdfa8\u20269ea0 is unlimited. A finite amount covers a single trade."
+   ],
+   "simulated": "ok",
+   "revert_reason": null,
+   "changes": [],
+   "duration_ms": 3342,
+   "gaps": 0,
+   "unreadable": false
+  }
+ ]
+}
