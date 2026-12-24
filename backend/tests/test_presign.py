@@ -14,6 +14,7 @@ from app.evaluation.presign import (
     UNISWAP_V3_ROUTER,
     ChainState,
     approve,
+    dai_permit,
     erc2612_permit,
     grounded,
     permit2_single,
@@ -303,17 +304,14 @@ async def test_approve_zero_is_cleared_only_when_the_allowance_reads() -> None:
 
 def test_message_fields_the_signature_ignores_are_not_trusted() -> None:
     # An unlimited DAI permit dressed with the fields of an empty EIP-2612 one.
-    dai = erc2612_permit(KEY, 0)
-    dai["types"] = {
-        "Permit": [
-            {"name": "holder", "type": "address"},
-            {"name": "spender", "type": "address"},
-            {"name": "nonce", "type": "uint256"},
-            {"name": "expiry", "type": "uint256"},
-            {"name": "allowed", "type": "bool"},
-        ]
-    }
-    dai["message"] |= {"holder": OWNER, "expiry": 0, "allowed": True}
+    dai = dai_permit(KEY)
+    dai["message"] |= erc2612_permit(KEY, 0)["message"]
+    (grant,) = decode_typed_data(dai, OWNER).intents
+    assert grant.unlimited and grant.grants and grant.expiration is None
+    (revoked,) = decode_typed_data(dai_permit(KEY, allowed=False), OWNER).intents
+    assert not revoked.grants and revoked.amount_raw == "0"
+    # A signer reads the text "false" as true.
+    dai["message"]["allowed"] = "false"
     # primaryType says Permit, but types makes some signers sign a PermitSingle.
     other = permit2_single(KEY, 2**160 - 1)
     lying = {**erc2612_permit(KEY, 0), "types": other["types"]}

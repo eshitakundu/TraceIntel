@@ -1,104 +1,111 @@
 {
-  "passed": 15,
+  "passed": 16,
   "cases": [
     {
       "name": "pay an address the operator allowed",
       "passed": true,
       "signed": true,
-      "duration_ms": 66
+      "duration_ms": 2391
     },
     {
       "name": "pay anyone else",
       "passed": true,
       "signed": false,
-      "duration_ms": 63,
+      "duration_ms": 2233,
       "reason": "TraceIntel guard refused to sign. WARN: Sends assets to 0x0000\u2026dead, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address."
     },
     {
       "name": "wrap 10 ETH",
       "passed": true,
       "signed": true,
-      "duration_ms": 13178
+      "duration_ms": 5125
     },
     {
-      "name": "sign a readable message",
+      "name": "sign a login message",
       "passed": true,
       "signed": true,
-      "duration_ms": 13
+      "duration_ms": 500
+    },
+    {
+      "name": "sign free text",
+      "passed": true,
+      "signed": false,
+      "duration_ms": 702,
+      "reason": "TraceIntel guard refused to sign. WARN: Could not verify: Free text grants no token permission on-chain, but a site can use its signature to log in as you, place an order or make a key, and the text does not have to say so."
     },
     {
       "name": "sign a blind hash",
       "passed": true,
       "signed": false,
-      "duration_ms": 10,
+      "duration_ms": 905,
       "reason": "TraceIntel guard refused to sign. BLOCK: Do not sign: The message is a bare 32-byte hash. Its signature can authorise a transaction, a permit or an order, and nothing shows which."
     },
     {
       "name": "send a transaction signed elsewhere",
       "passed": true,
       "signed": false,
-      "duration_ms": 10,
+      "duration_ms": 811,
       "reason": "TraceIntel guard: Send the unsigned transaction with eth_sendTransaction, so it can be checked before it is signed."
     },
     {
       "name": "approve a private-key account without limit",
       "passed": true,
       "signed": false,
-      "duration_ms": 65,
+      "duration_ms": 1827,
       "reason": "TraceIntel guard refused to sign. BLOCK: Spender 0x0000\u2026dead is a private-key account, not a contract: whoever holds the key could move the tokens at any time."
     },
     {
       "name": "approve 5 WETH to Uniswap",
       "passed": true,
       "signed": true,
-      "duration_ms": 233
+      "duration_ms": 2469
     },
     {
       "name": "swap with no minimum",
       "passed": true,
       "signed": false,
-      "duration_ms": 500,
+      "duration_ms": 4766,
       "reason": "TraceIntel guard refused to sign. WARN: This swap accepts any amount in return, even nothing. A minimum protects you from a bad price or a manipulated pool."
     },
     {
       "name": "swap with a tenth as minimum",
       "passed": true,
       "signed": false,
-      "duration_ms": 24,
+      "duration_ms": 655,
       "reason": "TraceIntel guard refused to sign. WARN: The least this swap accepts is under half of what it gives when simulated, so it barely protects you from a bad price."
     },
     {
       "name": "swap 1 WETH at a fair minimum",
       "passed": true,
       "signed": true,
-      "duration_ms": 39
+      "duration_ms": 858
     },
     {
       "name": "swap more than was approved",
       "passed": true,
       "signed": false,
-      "duration_ms": 319,
+      "duration_ms": 2047,
       "reason": "TraceIntel guard refused to sign. WARN: Simulated now, this transaction fails: it reverts. Signing it would cost gas and do nothing, and what it does when it succeeds could not be measured."
     },
     {
       "name": "swap in a nearly empty pool",
       "passed": true,
       "signed": false,
-      "duration_ms": 448,
-      "reason": "TraceIntel guard refused to sign. BLOCK: Simulated now, you give about $1,517.31 and get about $44.38 back, by Chainlink prices."
+      "duration_ms": 2905,
+      "reason": "TraceIntel guard refused to sign. BLOCK: Simulated now, you give about $1,545.48 and get about $47.70 back, by Chainlink prices."
     },
     {
       "name": "send USDC to a stranger",
       "passed": true,
       "signed": false,
-      "duration_ms": 75,
+      "duration_ms": 1016,
       "reason": "TraceIntel guard refused to sign. WARN: Sends assets to 0x0000\u2026dead, which is not the signer. TraceIntel cannot know who you meant to pay: confirm this address."
     },
     {
       "name": "send USDC to the payee",
       "passed": true,
       "signed": true,
-      "duration_ms": 1132
+      "duration_ms": 936
     }
   ]
 }

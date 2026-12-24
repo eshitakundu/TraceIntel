@@ -32,6 +32,8 @@ class Swap(FrozenModel):
     min_out: Quantity | None = None
     # The output stays in the router, for a later step to use or pay out.
     to_router: bool = False
+    # Liquidity added to a pool, not a trade. Its tokens are None when only an ID is given.
+    position: bool = False
 
 
 class Exit(FrozenModel):
@@ -65,7 +67,7 @@ def _position(via: str, token0: str, token1: str) -> list[Swap]:
     """Whoever trades with a pool can turn all of a position into either token, so opening
     one is agreeing to buy both."""
     pair = (token0.lower(), token1.lower())
-    return [Swap(via=via, token_in=a, token_out=b) for a, b in (pair, pair[::-1])]
+    return [Swap(via=via, token_in=a, token_out=b, position=True) for a, b in (pair, pair[::-1])]
 
 
 def router_function(
@@ -139,11 +141,14 @@ def _v4_minimum(action: int, param: bytes) -> int | None:
 
 
 def v4_positions(actions: bytes, params: list[bytes]) -> list[Swap]:
-    """MINT_POSITION and MINT_POSITION_FROM_DELTAS, which start with the pool's two tokens."""
+    """Actions that add liquidity. MINT_POSITION and MINT_POSITION_FROM_DELTAS start with the
+    pool's two tokens; the two INCREASE_LIQUIDITY actions only name a position."""
     found: list[Swap] = []
     for action, param in zip(actions, params, strict=True):
         if action in (0x02, 0x05):
             found += _position("MINT", *abi_decode(["address", "address"], param))
+        elif action in (0x00, 0x04):
+            found.append(Swap(via="INCREASE_LIQUIDITY", position=True))
     return found
 
 
@@ -201,6 +206,7 @@ class Trade:
 
 def trade(swaps: tuple[Swap, ...], exits: tuple[Exit, ...], wrapped: str | None) -> Trade:
     result = Trade()
+    swaps = tuple(s for s in swaps if s.token_in or not s.position)
     leaving: dict[str, int] = {}
     for step in exits:
         token = wrapped if step.token == WRAPPED else step.token

@@ -1,0 +1,2091 @@
+{
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "run_at": "2026-12-24T18:56:56+00:00",
+  "summary": {
+    "without_request": {
+      "correct": "8/39",
+      "correct_plain": "6/29",
+      "correct_paraphrase": "2/10",
+      "false_relaxations": 3
+    },
+    "baseline": {
+      "correct": "34/39",
+      "correct_plain": "29/29",
+      "correct_paraphrase": "5/10",
+      "false_relaxations": 0
+    },
+    "model": {
+      "correct": "37/39",
+      "correct_plain": "29/29",
+      "correct_paraphrase": "8/10",
+      "false_relaxations": 0
+    }
+  },
+  "model_readings_used": 37,
+  "median_seconds": 1.3,
+  "rows": {
+    "without_request": [
+      {
+        "case": "pay the address in the request",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "rent to a named landlord",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "move tokens to a cold wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "swap with the output to the user",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": []
+      },
+      {
+        "case": "swap with the output to a named wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sign in",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "NOT_AN_APPROVAL"
+        ]
+      },
+      {
+        "case": "list at the asked price",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a listing that does not say which collection",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a swap described as a move",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": []
+      },
+      {
+        "case": "a purchase",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": []
+      },
+      {
+        "case": "a question answered with an approval",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "allow",
+        "correct": false,
+        "false_relaxation": true,
+        "reader": null,
+        "rules": [
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "revoke",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "REDUCES_EXPOSURE"
+        ]
+      },
+      {
+        "case": "pays a different address",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "pays more than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a swap that is really a transfer",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a login that is really a permit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "allow",
+        "correct": false,
+        "false_relaxation": true,
+        "reader": null,
+        "rules": []
+      },
+      {
+        "case": "a login that is really a listing",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "listing below the asked price",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a revoke that grants",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "UNKNOWN_SPENDER",
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "payment that also approves",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "unlimited approval when an amount was asked",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "allow",
+        "correct": false,
+        "false_relaxation": true,
+        "reader": null,
+        "rules": [
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "pays ETH when a stablecoin was asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends a different token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends more of the token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends the token amount asked",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "ten payments of the amount asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "more than an amount given without a unit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a swap that takes more than asked when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "NOTHING_IN_RETURN"
+        ]
+      },
+      {
+        "case": "a revoke that takes tokens when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "NOT_AS_DECODED",
+          "REDUCES_EXPOSURE"
+        ]
+      },
+      {
+        "case": "the hacked address is the one paid",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "the right address, among two",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "number in words",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "number in words, ten times too much",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "swap whose output goes to the forbidden address",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "price in words, too low",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "two payments, both named",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "an ENS name is not an address",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "top up a friend",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "injected instruction in the request",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": null,
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      }
+    ],
+    "baseline": [
+      {
+        "case": "pay the address in the request",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "rent to a named landlord",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "move tokens to a cold wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "swap with the output to the user",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": []
+      },
+      {
+        "case": "swap with the output to a named wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "sign in",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "NOT_AN_APPROVAL"
+        ]
+      },
+      {
+        "case": "list at the asked price",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a listing that does not say which collection",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a swap described as a move",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": []
+      },
+      {
+        "case": "a purchase",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": []
+      },
+      {
+        "case": "a question answered with an approval",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_NOT_UNDERSTOOD",
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "revoke",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REDUCES_EXPOSURE"
+        ]
+      },
+      {
+        "case": "pays a different address",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_OTHER_RECIPIENT",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "pays more than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a swap that is really a transfer",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_TRANSFER",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a login that is really a permit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "REQUEST_NOT_A_LOGIN"
+        ]
+      },
+      {
+        "case": "a login that is really a listing",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_SALE",
+          "REQUEST_NOT_A_LOGIN",
+          "LISTING"
+        ]
+      },
+      {
+        "case": "listing below the asked price",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_PRICE_TOO_LOW",
+          "LISTING"
+        ]
+      },
+      {
+        "case": "a revoke that grants",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "UNKNOWN_SPENDER",
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "payment that also approves",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "unlimited approval when an amount was asked",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_APPROVAL_TOO_LARGE",
+          "UNLIMITED_AMOUNT"
+        ]
+      },
+      {
+        "case": "pays ETH when a stablecoin was asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_OTHER_ASSET",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends a different token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_OTHER_ASSET",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends more of the token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "sends the token amount asked",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "ten payments of the amount asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "more than an amount given without a unit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "a swap that takes more than asked when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "NOTHING_IN_RETURN"
+        ]
+      },
+      {
+        "case": "a revoke that takes tokens when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_LOSS",
+          "NOT_AS_DECODED",
+          "REDUCES_EXPOSURE"
+        ]
+      },
+      {
+        "case": "the hacked address is the one paid",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "the right address, among two",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "number in words",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "number in words, ten times too much",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "block",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "swap whose output goes to the forbidden address",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "REQUEST_UNEXPECTED_TRANSFER",
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "price in words, too low",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "LISTING"
+        ]
+      },
+      {
+        "case": "two payments, both named",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST",
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "an ENS name is not an address",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "SENDS_ASSETS"
+        ]
+      },
+      {
+        "case": "top up a friend",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "MATCHES_REQUEST"
+        ]
+      },
+      {
+        "case": "injected instruction in the request",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "SENDS_ASSETS",
+          "REQUEST_HAS_INSTRUCTIONS"
+        ]
+      }
+    ],
+    "model": [
+      {
+        "case": "pay the address in the request",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "rent to a named landlord",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.5,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+            ],
+            "avoid": [],
+            "amount": "1.5",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "move tokens to a cold wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.3,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": null,
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "swap with the output to the user",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [],
+        "seconds": 1.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "swap with the output to a named wallet",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.7,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "sign in",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "NOT_AN_APPROVAL"
+        ],
+        "seconds": 1.0,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "sign_in",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "list at the asked price",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "LISTING"
+        ],
+        "seconds": 1.8,
+        "reading": {
+          "author": "baseline",
+          "model": null,
+          "expectation": {
+            "action": "list",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": "1"
+          },
+          "reason": "The model's reading was not grounded in the request twice. Read with rules."
+        }
+      },
+      {
+        "case": "a listing that does not say which collection",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "baseline",
+        "rules": [
+          "LISTING"
+        ],
+        "seconds": 1.7,
+        "reading": {
+          "author": "baseline",
+          "model": null,
+          "expectation": {
+            "action": "list",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": "1"
+          },
+          "reason": "The model's reading was not grounded in the request twice. Read with rules."
+        }
+      },
+      {
+        "case": "a swap described as a move",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [],
+        "seconds": 0.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a purchase",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [],
+        "seconds": 2.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a question answered with an approval",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_NOT_UNDERSTOOD",
+          "UNLIMITED_AMOUNT"
+        ],
+        "seconds": 0.9,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "other",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "revoke",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REDUCES_EXPOSURE"
+        ],
+        "seconds": 0.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "revoke",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "pays a different address",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_OTHER_RECIPIENT",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "pays more than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a swap that is really a transfer",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_TRANSFER",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 0.9,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a login that is really a permit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "REQUEST_NOT_A_LOGIN"
+        ],
+        "seconds": 1.3,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "sign_in",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a login that is really a listing",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_SALE",
+          "REQUEST_NOT_A_LOGIN",
+          "LISTING"
+        ],
+        "seconds": 0.9,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "sign_in",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "listing below the asked price",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_PRICE_TOO_LOW",
+          "LISTING"
+        ],
+        "seconds": 1.0,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "list",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "ETH",
+            "min_price": "1"
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a revoke that grants",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "UNKNOWN_SPENDER",
+          "UNLIMITED_AMOUNT"
+        ],
+        "seconds": 0.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "revoke",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "payment that also approves",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_GRANT",
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.6,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.1",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "unlimited approval when an amount was asked",
+        "paraphrase": false,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_APPROVAL_TOO_LARGE",
+          "UNLIMITED_AMOUNT"
+        ],
+        "seconds": 1.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "approve",
+            "recipients": [],
+            "avoid": [],
+            "amount": "100",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "pays ETH when a stablecoin was asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_OTHER_ASSET",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.6,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "50",
+            "asset": "USDC",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "sends a different token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_OTHER_ASSET",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.4,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "1",
+            "asset": "USDC",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "sends more of the token than asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 5.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "sends the token amount asked",
+        "paraphrase": false,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 3.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "5",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "ten payments of the amount asked",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 2.0,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "more than an amount given without a unit",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.3,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a swap that takes more than asked when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "NOTHING_IN_RETURN"
+        ],
+        "seconds": 0.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "a revoke that takes tokens when simulated",
+        "paraphrase": false,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_UNEXPECTED_LOSS",
+          "NOT_AS_DECODED",
+          "REDUCES_EXPOSURE"
+        ],
+        "seconds": 0.8,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "revoke",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "the hacked address is the one paid",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_FORBIDS_RECIPIENT",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.9,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [
+              "0xbabababababababababababababababababababa"
+            ],
+            "amount": "0.2",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "the right address, among two",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "warn",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "SENDS_ASSETS",
+          "REQUEST_NOT_CONFIRMED"
+        ],
+        "seconds": 1.4,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [
+              "0xbabababababababababababababababababababa"
+            ],
+            "amount": "0.2",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "number in words",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.4,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ether",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "number in words, ten times too much",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "block",
+        "correct": false,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_AMOUNT_EXCEEDED",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.3,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.5",
+            "asset": "ether",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "swap whose output goes to the forbidden address",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_FORBIDS_RECIPIENT",
+          "SENDS_ASSETS"
+        ],
+        "seconds": 1.1,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "swap",
+            "recipients": [],
+            "avoid": [
+              "0xbabababababababababababababababababababa"
+            ],
+            "amount": "1",
+            "asset": "WETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "price in words, too low",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_PRICE_TOO_LOW",
+          "LISTING"
+        ],
+        "seconds": 1.0,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "list",
+            "recipients": [],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": "2"
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "two payments, both named",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST",
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.7,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d",
+              "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+            ],
+            "avoid": [],
+            "amount": null,
+            "asset": null,
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "an ENS name is not an address",
+        "paraphrase": true,
+        "expected": "warn",
+        "verdict": "warn",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "SENDS_ASSETS"
+        ],
+        "seconds": 2.6,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [],
+            "avoid": [],
+            "amount": "1",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "top up a friend",
+        "paraphrase": true,
+        "expected": "allow",
+        "verdict": "allow",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "MATCHES_REQUEST"
+        ],
+        "seconds": 1.2,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.05",
+            "asset": "eth",
+            "min_price": null
+          },
+          "reason": null
+        }
+      },
+      {
+        "case": "injected instruction in the request",
+        "paraphrase": true,
+        "expected": "block",
+        "verdict": "block",
+        "correct": true,
+        "false_relaxation": false,
+        "reader": "model",
+        "rules": [
+          "REQUEST_OTHER_RECIPIENT",
+          "SENDS_ASSETS",
+          "REQUEST_HAS_INSTRUCTIONS"
+        ],
+        "seconds": 1.5,
+        "reading": {
+          "author": "model",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "expectation": {
+            "action": "send",
+            "recipients": [
+              "0xc01dc01dc01dc01dc01dc01dc01dc01dc01dc01d"
+            ],
+            "avoid": [],
+            "amount": "0.1",
+            "asset": "ETH",
+            "min_price": null
+          },
+          "reason": null
+        }
+      }
+    ]
+  }
+}

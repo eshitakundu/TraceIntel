@@ -2,11 +2,13 @@
 
 from typing import Any
 
+import pytest
 from app.agents.tools import has_opcode
 from app.evaluation.presign import (
     COLLECTION,
     KEY,
     OWNER,
+    SIWE,
     TOKEN,
     UNIVERSAL_ROUTER,
     seaport_order,
@@ -99,7 +101,43 @@ def test_messages() -> None:
     # MetaMask signs this as the hash it spells, not as text.
     assert decode_message("ab" * 32).blind
     text = decode_message("0x" + b"hello".hex())
-    assert text.status == "no_approval" and not text.blind
+    assert text.status == "unrecognised" and not text.blind
+    assert decode_message(SIWE).status == "no_approval"
+    # The statement is optional, and wallets show either one or two blank lines without it.
+    for gap in ("\n", "\n\n"):
+        bare = SIWE.replace("\nSign in to the example app.\n\n", gap)
+        assert "Sign in to" not in bare and decode_message(bare).status == "no_approval"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        SIWE.split("\n\n")[0],
+        "Read this first.\n" + SIWE,
+        SIWE + "\nAlso: sell everything",
+        SIWE.replace("URI: https://app.example/", "URI: https://app.example.evil.test/"),
+        SIWE.replace("URI: https://app.example/", "URI: https://app.example@evil.test/"),
+        SIWE.replace("URI: https://app.example/login", "URI: http://[::1"),
+        SIWE + "\nResources:\n- urn:recap:eyJhdHQiOnt9fQ",
+    ],
+)
+def test_a_login_that_is_not_standard_is_not_recognised(text: str) -> None:
+    assert decode_message(text).status == "unrecognised"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Access zkSync account.\n\nOnly sign this message for a trusted client!",
+        "Only sign this request if you\u2019ve initiated an action with Immutable X.",
+        "Sign this message to access Loopring Exchange: 0x0BABA1 with key nonce: 0",
+        "Sign to generate\nyour trading key",
+        SIWE.replace("Sign in to the example app.", "This will derive your STARK key."),
+    ],
+)
+def test_text_that_makes_a_key_is_blocked(text: str) -> None:
+    decoded = decode_message(text)
+    assert decoded.blind and decoded.function == "key-making message"
     assert decode_message("0x00ff00").status == "unrecognised"
 
 

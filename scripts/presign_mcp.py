@@ -3,6 +3,8 @@
     uv run python scripts/presign_mcp.py
 
 Reads RPC URLs (and, for explain=true, OPENROUTER_API_KEY) from .env or the environment.
+With --trust-user-request, a payment that is exactly what user_request says is allowed. Use it
+only when your app, not the agent, fills that field in.
 """
 
 import os

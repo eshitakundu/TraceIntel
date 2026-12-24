@@ -360,8 +360,8 @@ export default function PresignCheck() {
               />
             </label>
             <p className="field-hint">
-              Your own words. If the payload does something else, it is blocked.
-              A payment is no longer a warning when it is exactly what a plain
+              Your own words. A payload that clearly does something else is
+              blocked, and one that can&apos;t be compared is a warning. A payment is no longer a warning when it is exactly what a plain
               instruction here asks for, such as &ldquo;send 0.5 ETH to 0x&hellip;&rdquo;.
             </p>
 

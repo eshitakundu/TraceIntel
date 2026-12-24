@@ -81,6 +81,7 @@ async def test_without_every_price_nothing_is_claimed(world: ChainState) -> None
     run = traded(TOKEN, ETHER, USDC, DOLLAR)
     report = await judged(swap(least=DOLLAR), replace(world, run=run))
     assert not {"BAD_RATE", "LOW_MINIMUM_OUTPUT"} & set(fired(report))
+    assert report.verdict == "warn" and "RATE_NOT_CHECKED" in fired(report)
     assert any(gap.startswith("No price for") for gap in report.coverage_gaps)
 
 
@@ -136,9 +137,17 @@ def test_an_unread_minimum_is_not_taken_for_a_low_one() -> None:
     prices = Prices({TOKEN: 3100 / ETHER, USDC: 1 / DOLLAR, NATIVE: 3100 / ETHER})
     legs = (leg(USDC, str(100 * DOLLAR)), leg(NATIVE, None))
     decoded = Decoded(source="transaction", status="no_approval", swaps=legs)
-    assert price_reasons(decoded, 1, None, prices) == []
+    assert [r.rule for r in price_reasons(decoded, 1, None, prices)] == ["RATE_NOT_CHECKED"]
     decoded = decoded.model_copy(update={"swaps": legs[:1]})
     assert [r.rule for r in price_reasons(decoded, 1, None, prices)] == ["LOW_MINIMUM_OUTPUT"]
+
+
+async def test_a_simulated_rate_is_enough_when_the_minimum_is_not_priced() -> None:
+    run = traded(TOKEN, ETHER, USDC, 3100 * DOLLAR)
+    assert (await judged(swap(least=3000 * DOLLAR), replace(WORLD, run=run))).verdict == "allow"
+    # No simulation and no feed: nothing shows the rate.
+    report = await judged(swap(), replace(WORLD, prices={}))
+    assert report.verdict == "warn" and "RATE_NOT_CHECKED" in fired(report)
 
 
 async def test_prices_are_shown_by_the_lists_names() -> None:

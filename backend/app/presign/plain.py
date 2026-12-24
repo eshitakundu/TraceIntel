@@ -59,7 +59,8 @@ class Plain:
     buy: str | None = None
     # Where the user wants the swap's output sent, when not to themselves.
     output_to: str | None = None
-    # For a listing: the NFT's ID and the lowest price in native currency.
+    # For a listing: the NFT's collection and ID, and the lowest price in native currency.
+    collection: str | None = None
     nft_id: str | None = None
     price: tuple[Decimal | None, str] | None = None
 
@@ -116,7 +117,16 @@ def parse(request: str) -> Plain | None:
     )
     if swap and swap["out"] in (None, swap["buy"]):
         return Plain("swap", sell=_quantity(swap), buy=swap["buy"], output_to=swap["payee"])
-    listing = re.fullmatch(rf"(?:list|sell) my nft #(?P<id>\d+) for (?:at least )?{QUANTITY}", body)
+    listing = re.fullmatch(
+        rf"(?:list|sell) my nft #(?P<id>\d+) (?:from|of|in) (?:collection )?"
+        rf"(?P<collection>{ADDRESS}) for (?:at least )?{QUANTITY}",
+        body,
+    )
     if listing and not listing["all"]:
-        return Plain("list", nft_id=listing["id"], price=_quantity(listing))
+        return Plain(
+            "list",
+            collection=listing["collection"],
+            nft_id=listing["id"],
+            price=_quantity(listing),
+        )
     return None
