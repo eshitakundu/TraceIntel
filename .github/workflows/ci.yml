@@ -1,10 +1,17 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         database: [sqlite, postgres]
@@ -22,8 +29,8 @@ jobs:
     env:
       TRACEINTEL_TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+asyncpg://traceintel:ci-only-password@localhost:5432/traceintel' || 'sqlite+aiosqlite:///./ci-test.db' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: '0.11.15'
           enable-cache: true
@@ -35,17 +42,18 @@ jobs:
       - run: PYTHONPATH=backend uv run python -m app.evaluation.runner
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: '0.11.15'
       - run: uv sync --locked --python 3.12
@@ -60,8 +68,9 @@ jobs:
       - run: npx wrangler deploy --dry-run
   container:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t traceintel:ci .
       - name: Smoke test assigned port and readiness
         run: |

@@ -1,4 +1,4 @@
-.PHONY: install backend frontend check test lint typecheck build
+.PHONY: install backend frontend check test lint typecheck build evaluate migrate browser
 install:
 	uv sync --locked
 	cd frontend && npm ci
