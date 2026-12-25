@@ -1,3 +1,4 @@
+import Stamp from "./Stamp";
 import { traceSummary } from "../api/trace";
 import type { ActionKind, CitedClaim, Report } from "../types/report";
 import EvidenceLinks from "./EvidenceLinks";
@@ -88,9 +89,13 @@ export default function AgentBriefing({ report }: { report: Report }) {
                   className={"action-card " + action.action}
                   key={action.permission_id + action.action}
                 >
-                  <span className="action-kind">
+                  <Stamp
+                    verdict={
+                      action.action === "consider_revoking" ? "block" : "warn"
+                    }
+                  >
                     {actionCopy[action.action].title}
-                  </span>
+                  </Stamp>
                   <p className="action-hint">
                     {actionCopy[action.action].hint}
                   </p>

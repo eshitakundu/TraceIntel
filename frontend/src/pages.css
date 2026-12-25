@@ -208,17 +208,17 @@ pre {
 .reference-page .table-scroll {
   border: 1px solid var(--line-2);
   border-radius: 0;
-  background: #f8faf9;
+  background: #f8faff;
 }
 .reference-page th {
   color: var(--ink-2);
-  background: #dde3e6;
+  background: #dfe6f6;
 }
 .reference-page td {
   border-color: var(--line);
 }
 .reference-page tbody tr:hover {
-  background: rgb(41 56 216 / 0.035);
+  background: rgb(27 43 184 / 0.035);
 }
 .reference-page > .note {
   max-width: 78ch;
@@ -299,7 +299,7 @@ pre {
 }
 .live-analysis .activity-status {
   border-radius: 0;
-  background: #f8faf9;
+  background: #f8faff;
 }
 .live-analysis .stage-list {
   max-width: 760px;
@@ -309,9 +309,9 @@ pre {
   background: var(--cobalt);
 }
 .live-analysis .stage-list .done .keycap {
-  color: #14624f;
-  border-color: rgb(33 134 111 / 0.42);
-  background: rgb(33 134 111 / 0.08);
+  color: #14209a;
+  border-color: rgb(27 43 184 / 0.42);
+  background: rgb(27 43 184 / 0.08);
 }
 .missing-page {
   min-height: 68vh;
@@ -465,12 +465,12 @@ pre {
 }
 .saved-replay .stage-list .done {
   color: var(--ink-2);
-  background: rgb(41 56 216 / 0.035);
+  background: rgb(27 43 184 / 0.035);
 }
 .saved-replay .stage-list .done .keycap {
-  color: #14624f;
-  border-color: rgb(33 134 111 / 0.42);
-  background: rgb(33 134 111 / 0.08);
+  color: #14209a;
+  border-color: rgb(27 43 184 / 0.42);
+  background: rgb(27 43 184 / 0.08);
 }
 .saved-replay .stage-list .current {
   color: var(--ink);

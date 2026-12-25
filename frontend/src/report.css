@@ -792,18 +792,6 @@
 .action-card.consider_revoking {
   border-color: rgb(255 189 89 / 0.4);
 }
-.action-kind {
-  padding: 3px 11px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--cobalt-3);
-  background: rgb(106 130 255 / 0.14);
-}
-.consider_revoking .action-kind {
-  color: #ffd8a0;
-  background: rgb(255 189 89 / 0.12);
-}
 .action-hint {
   margin: 0;
   font-size: 13.5px;
@@ -1000,12 +988,12 @@
 .report-page .briefing {
   border-radius: 0;
   border-color: var(--line-2);
-  background: #f3f5f5;
+  background: #f8faff;
   box-shadow: none;
 }
 .report-page .report-header {
   padding: 34px 32px;
-  border-top: 3px solid #17191d;
+  border-top: 3px solid #1b2bb8;
 }
 .report-page .report-header .eyebrow,
 .report-page .briefing-head .eyebrow {
@@ -1018,22 +1006,22 @@
   color: var(--ink-2);
 }
 .report-page .metric-card.current {
-  border-color: rgb(41 56 216 / 0.48);
-  background: rgb(41 56 216 / 0.055);
+  border-color: rgb(27 43 184 / 0.48);
+  background: rgb(27 43 184 / 0.055);
 }
 .report-page .meter {
   border-radius: 0;
-  background: #d4d9dc;
+  background: #d3dcf2;
 }
 .report-page .meter i {
   border-radius: 0;
-  background: #17191d;
+  background: #1b2bb8;
 }
 .report-page .metric-card.current .meter i {
   background: var(--cobalt);
 }
 .report-page .report-actions > [role="status"] {
-  color: #14624f;
+  color: #14209a;
 }
 .report-page .report-nav {
   gap: 0;
@@ -1052,7 +1040,7 @@
 }
 .report-page .report-nav a:hover {
   color: var(--ink);
-  background: rgb(23 25 29 / 0.045);
+  background: rgb(27 43 184 / 0.045);
 }
 .report-page .report-nav a.active {
   color: var(--cobalt-3);
@@ -1065,7 +1053,7 @@
 .report-page .severity,
 .report-page .role {
   border-radius: 0;
-  background: #e2e6e8;
+  background: #dfe6f6;
 }
 .report-page .permission-card,
 .report-page .approval-card,
@@ -1082,8 +1070,8 @@
   box-shadow: none;
 }
 .report-page .comparison-side.now {
-  border-color: rgb(41 56 216 / 0.36);
-  background: rgb(41 56 216 / 0.055);
+  border-color: rgb(27 43 184 / 0.36);
+  background: rgb(27 43 184 / 0.055);
 }
 .report-page .comparison-side.now .label,
 .report-page .state-SUPERSEDED,
@@ -1095,67 +1083,64 @@
 }
 .report-page .exposure-takeaway {
   border-radius: 0;
-  background: rgb(41 56 216 / 0.055);
+  background: rgb(27 43 184 / 0.055);
 }
 .report-page .state-ACTIVE,
 .report-page .state-PARTIALLY_ACTIVE,
 .report-page .severity.medium,
-.report-page .consider_revoking .action-kind,
 .report-page .trace-step.rejected .trace-actor,
 .report-page .trace-step.error .trace-actor,
 .report-page .trace-status {
-  color: #8a2e18;
+  color: #a82506;
 }
 .report-page .state-REVOKED,
 .report-page .trace-actor.reporter {
-  color: #14624f;
+  color: #14209a;
 }
 .report-page .severity.high,
 .report-page .severity.critical {
-  color: #a72b23;
+  color: #b02708;
 }
 .report-page .coverage-banner {
   border-radius: 0;
-  border-color: rgb(182 77 34 / 0.36);
-  background: rgb(182 77 34 / 0.065);
-  color: #6d2c12;
+  border-color: rgb(178 95 0 / 0.36);
+  background: rgb(178 95 0 / 0.065);
+  color: #6f3b00;
 }
 .report-page .coverage-banner a {
-  color: #6d2c12;
+  color: #6f3b00;
 }
 .report-page .author-chip.model {
   color: #fff;
   border-color: var(--cobalt);
   background: var(--cobalt);
 }
-.report-page .action-kind,
 .report-page .trace-actor.tool,
 .report-page .role-sender {
-  background: rgb(41 56 216 / 0.08);
+  background: rgb(27 43 184 / 0.08);
 }
-.report-page .consider_revoking .action-kind,
 .report-page .trace-step.rejected .trace-actor,
 .report-page .trace-step.error .trace-actor {
-  background: rgb(182 77 34 / 0.08);
+  background: rgb(178 95 0 / 0.08);
 }
 .report-page .trace-actor.reporter {
-  background: rgb(33 134 111 / 0.08);
+  background: rgb(27 43 184 / 0.08);
 }
 .report-page .trace-actor {
   border-radius: 0;
-  background: #e2e6e8;
+  background: #dfe6f6;
 }
 .report-page .table-scroll {
   border-radius: 0;
   background: #fff;
 }
 .report-page th {
-  background: #e2e6e8;
+  background: #dfe6f6;
 }
 .report-page pre {
   border-radius: 0;
-  background: #17191d;
-  color: #f5f6f4;
+  background: #1b2bb8;
+  color: #f8faff;
 }
 
 @media (max-width: 760px) {

@@ -1,43 +1,9 @@
 import { Link, useOutletContext } from "react-router-dom";
 import type { useHealth } from "../hooks/useHealth";
+import agent from "../assets/agent.svg";
+import Stamp from "../components/Stamp";
 import TransactionForm from "../components/TransactionForm";
 import DemoWalkthrough from "../components/DemoWalkthrough";
-
-const signStages = [
-  {
-    key: "then",
-    label: "Your request",
-    title: "Send 50 USDC",
-    text: "You name the person to pay, in your own words.",
-    facts: [
-      ["Asset", "USDC"],
-      ["Amount", "50"],
-      ["To", "0x1111…1111"],
-    ],
-  },
-  {
-    key: "now",
-    label: "What it would sign",
-    title: "Pays someone else",
-    text: "The amount is right. The address is not.",
-    facts: [
-      ["Asset", "USDC"],
-      ["Amount", "50"],
-      ["To", "0x0000…beef"],
-    ],
-  },
-  {
-    key: "decision",
-    label: "Decision",
-    title: "Block",
-    text: "Your request names a different address.",
-    facts: [
-      ["Method", "Fixed rules"],
-      ["Evidence", "Cited"],
-      ["Signed", "Nothing"],
-    ],
-  },
-];
 
 const approvalStages = [
   {
@@ -119,16 +85,19 @@ const how = [
 const presign = [
   {
     signal: "Block",
+    verdict: "block" as const,
     title: "Don't sign",
     text: "The spender is a private key or a contract deployed days ago, a simulation empties the wallet, an NFT is listed for nothing, or the signature is a blind hash.",
   },
   {
     signal: "Warn",
+    verdict: "warn" as const,
     title: "Ask the owner first",
     text: "Assets go to an address nobody confirmed, the spender is unknown, a swap's rate can't be checked, or a read failed.",
   },
   {
     signal: "Allow",
+    verdict: "allow" as const,
     title: "Nothing found",
     text: "A published protocol contract, or exactly what the user asked for. A clean simulation alone never earns this.",
   },
@@ -152,36 +121,59 @@ const different = [
   },
 ];
 
-function CaseStages({ stages }: { stages: typeof signStages }) {
-  return (
-    <ol>
-      {stages.map((stage, index) => (
-        <li className={stage.key} key={stage.key}>
-          <span className="case-count">0{index + 1}</span>
-          <div>
-            <span>{stage.label}</span>
-            <strong>{stage.title}</strong>
-            <small>{stage.text}</small>
-            <dl>
-              {stage.facts.map(([term, value]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export default function Home() {
   const { state, retry } = useOutletContext<ReturnType<typeof useHealth>>();
   return (
     <>
-      <section className="hero home-hero">
+      <section className="hero home-hero" aria-labelledby="hero-title">
+        <div className="cheque">
+          <div className="cheque-stub">
+            <p>
+              <span>You asked your agent</span>
+              Send <br />
+              50 USDC to <br />
+              0x1111…1111
+            </p>
+            <small>An example. Nothing is signed or sent.</small>
+          </div>
+          <div className="cheque-sheet">
+            <img
+              className="cheque-agent"
+              src={agent}
+              alt=""
+              width="384"
+              height="412"
+            />
+            <h1 id="hero-title" data-text="What is your agent about to sign?">
+              What is your agent about to sign?
+            </h1>
+            <p className="cheque-lead">
+              TraceIntel reads a transaction, permit or message before it is
+              signed, compares it with what you asked for, and answers allow,
+              warn or block.
+            </p>
+            <div className="hero-actions">
+              <Link className="button" to="/check">
+                Try the pre-sign check
+              </Link>
+              <a className="hero-text-link" href="#approvals">
+                Check an old approval
+              </a>
+            </div>
+            <dl className="cheque-lines">
+              <dt>Pay to</dt>
+              <dd>
+                <mark>0x0000…beef</mark>
+              </dd>
+              <dt>Amount</dt>
+              <dd>50 USDC</dd>
+              <dt>Signature</dt>
+              <dd>
+                <Stamp verdict="block">Block</Stamp>
+              </dd>
+            </dl>
+          </div>
+        </div>
         <div className="hero-meta">
           <span>Open-source guardrail for AI agents with wallets</span>
           <span role="status" className={"connection-pill " + state}>
@@ -194,35 +186,6 @@ export default function Home() {
                   : "Recorded demo available"}
             {state === "unavailable" && <button onClick={retry}>Retry</button>}
           </span>
-        </div>
-        <h1>What is your agent about to sign?</h1>
-        <div className="hero-brief">
-          <p>
-            TraceIntel reads a transaction, permit or message before it is
-            signed, compares it with what you asked for, and answers allow, warn
-            or block.
-          </p>
-          <div className="hero-actions">
-            <Link className="button" to="/check">
-              Try the pre-sign check
-            </Link>
-            <a className="hero-text-link" href="#approvals">
-              Check an old approval
-            </a>
-          </div>
-        </div>
-        <div className="case-file" aria-label="Example pre-sign decision">
-          <header className="case-file-head">
-            <span>Example · nothing is signed or sent</span>
-            <code>Ethereum · transfer</code>
-          </header>
-          <CaseStages stages={signStages} />
-          <footer className="case-file-foot">
-            <span>Decoded</span>
-            <span>Simulated</span>
-            <span>Compared with your words</span>
-            <Link to="/check">Open the examples</Link>
-          </footer>
         </div>
       </section>
       <section
@@ -274,16 +237,11 @@ export default function Home() {
             </a>
           </div>
         </div>
-        <ul className="risk-ledger">
-          {presign.map((item, index) => (
+        <ul className="verdict-list">
+          {presign.map((item) => (
             <li key={item.signal}>
-              <span className="ledger-index" aria-hidden="true">
-                0{index + 1}
-              </span>
-              <div>
-                <span className="ledger-signal">{item.signal}</span>
-                <h3>{item.title}</h3>
-              </div>
+              <Stamp verdict={item.verdict}>{item.signal}</Stamp>
+              <h3>{item.title}</h3>
               <p>{item.text}</p>
             </li>
           ))}
@@ -315,7 +273,29 @@ export default function Home() {
             <span>Real example · recorded 16 Dec 2026</span>
             <code>Ethereum · 0x9f97…ca3d</code>
           </header>
-          <CaseStages stages={approvalStages} />
+          <ol>
+            {approvalStages.map((stage) => (
+              <li className={stage.key} key={stage.key}>
+                <div>
+                  <span>{stage.label}</span>
+                  {stage.key === "decision" ? (
+                    <Stamp verdict="block">{stage.title}</Stamp>
+                  ) : (
+                    <strong>{stage.title}</strong>
+                  )}
+                  <small>{stage.text}</small>
+                  <dl>
+                    {stage.facts.map(([term, value]) => (
+                      <div key={term}>
+                        <dt>{term}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </li>
+            ))}
+          </ol>
           <footer className="case-file-foot">
             <span>Historical RPC</span>
             <span>Live state</span>
@@ -348,11 +328,8 @@ export default function Home() {
           </h2>
         </div>
         <ul className="risk-ledger">
-          {why.map((item, index) => (
+          {why.map((item) => (
             <li key={item.title}>
-              <span className="ledger-index" aria-hidden="true">
-                0{index + 1}
-              </span>
               <div>
                 <span className="ledger-signal">{item.signal}</span>
                 <h3>{item.title}</h3>

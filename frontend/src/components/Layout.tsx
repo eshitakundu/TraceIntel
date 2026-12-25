@@ -29,21 +29,46 @@ export default function Layout() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <div className="ambient" aria-hidden="true">
-        <span className="orb orb-warm" />
-        <span className="orb orb-cool" />
-      </div>
+      {/* Worn rubber-stamp ink, used by .stamp */}
+      <svg className="ink-filter" aria-hidden="true">
+        <filter id="worn-ink" x="-5%" y="-10%" width="110%" height="120%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".05 .07"
+            numOctaves="4"
+            seed="11"
+            result="patches"
+          />
+          <feColorMatrix
+            in="patches"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 8.7"
+            result="patches"
+          />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".8"
+            numOctaves="2"
+            seed="3"
+            result="grain"
+          />
+          <feColorMatrix
+            in="grain"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -8 6.3"
+            result="grain"
+          />
+          <feComposite in="SourceGraphic" in2="patches" operator="in" />
+          <feComposite in2="grain" operator="in" />
+        </filter>
+      </svg>
       <header className="site-header">
         <Link className="brand" to="/" translate="no">
-          <span className="brand-key keycap">
-            <img
-              className="brand-mark"
-              src="/traceintel-mark.svg"
-              alt=""
-              width="20"
-              height="20"
-            />
-          </span>
+          <img
+            className="brand-mark"
+            src="/traceintel-mark.svg"
+            alt=""
+            width="26"
+            height="26"
+          />
           TRACEINTEL
         </Link>
         <nav aria-label="Main navigation">

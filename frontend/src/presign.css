@@ -38,7 +38,7 @@
 }
 .presign-page :is(input, select, textarea):focus {
   border-color: var(--cobalt-2);
-  box-shadow: 0 0 0 3px rgb(41 56 216 / 0.12);
+  box-shadow: 0 0 0 3px rgb(27 43 184 / 0.12);
   outline: none;
 }
 .presign-page :is(input, select, textarea):focus-visible {
@@ -78,8 +78,8 @@
   border-left: 0;
 }
 .presign-kinds input:checked + span {
-  border-color: #17191d;
-  background: #17191d;
+  border-color: #1b2bb8;
+  background: #1b2bb8;
   color: #fff;
 }
 .presign-kinds input:focus-visible + span {
@@ -119,9 +119,9 @@
 .form-error {
   margin: 14px 0 0;
   padding: 10px 12px;
-  border-left: 3px solid #c94325;
-  background: rgb(201 67 37 / 0.07);
-  color: #8f2c14;
+  border-left: 3px solid #d5320d;
+  background: rgb(213 50 13 / 0.07);
+  color: #a82506;
   font-size: 13.5px;
 }
 
@@ -193,33 +193,16 @@
   padding: 24px 26px;
   border: 1px solid var(--line-2);
   border-top: 6px solid var(--ink-3);
-  background: #f8faf9;
+  background: #f8faff;
 }
 .verdict-card.allow {
-  border-top-color: #21866f;
+  border-top-color: #1b2bb8;
 }
 .verdict-card.warn {
-  border-top-color: #d98a1f;
+  border-top-color: #b25f00;
 }
 .verdict-card.block {
-  border-top-color: #c94325;
-}
-.verdict-word {
-  display: block;
-  font-size: 44px;
-  font-weight: 760;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.verdict-card.allow .verdict-word {
-  color: #17664f;
-}
-.verdict-card.warn .verdict-word {
-  color: #9a5a0c;
-}
-.verdict-card.block .verdict-word {
-  color: #b23a1e;
+  border-top-color: #d5320d;
 }
 .verdict-headline {
   margin: 14px 0 0;
@@ -296,14 +279,14 @@
   font-size: 13px;
 }
 .balance-amount {
-  color: #17664f;
+  color: #14209a;
   font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .balance-list .out .balance-amount {
-  color: #b23a1e;
+  color: #c22c0a;
 }
 .balance-source {
   display: flex;
@@ -384,9 +367,6 @@
   .presign-kinds span {
     padding: 10px 6px;
     font-size: 12.5px;
-  }
-  .verdict-word {
-    font-size: 36px;
   }
 }
 

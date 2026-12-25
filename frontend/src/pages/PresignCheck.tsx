@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { checkBeforeSigning, isTemporaryApiError } from "../api/analysis";
 import { waitForReadiness } from "../api/readiness";
 import SimulationPanel from "../components/SimulationPanel";
+import Stamp from "../components/Stamp";
 import { presignExamples, type PresignExample } from "../data/presignExamples";
 import type { useHealth } from "../hooks/useHealth";
 import type {
@@ -407,9 +408,9 @@ export default function PresignCheck() {
           {report && (
             <>
               <div className={"verdict-card " + report.verdict}>
-                <span className="verdict-word">
+                <Stamp verdict={report.verdict}>
                   {verdictCopy[report.verdict].word}
-                </span>
+                </Stamp>
                 <p className="verdict-headline">{headlineText(report)}</p>
                 <p className="verdict-advice">
                   {verdictCopy[report.verdict].advice}

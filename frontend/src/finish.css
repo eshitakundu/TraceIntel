@@ -5,7 +5,7 @@
 .case-file li.decision strong {
   padding: 0;
   background: transparent;
-  color: #d9481f;
+  color: #d5320d;
   letter-spacing: 0.01em;
 }
 
@@ -19,7 +19,7 @@
   margin: 0;
   padding: 14px 16px 12px;
   border: 1px solid var(--line-2);
-  background: #f3f5f5;
+  background: #f8faff;
 }
 .scoreboard dl div + div {
   padding-left: 16px;
@@ -41,7 +41,7 @@
   line-height: 1;
 }
 .scoreboard div:last-child dd {
-  color: #d9481f;
+  color: #d5320d;
 }
 .scoreboard figcaption {
   margin-top: 10px;
@@ -52,23 +52,23 @@
 /* Badges were coloured for a dark theme and washed out on paper. */
 body:has(.trace-light-page) .badge {
   border-color: var(--line-2);
-  background: #f3f5f5;
+  background: #f8faff;
   color: var(--ink-2);
 }
 body:has(.trace-light-page) :is(.badge.high, .badge.critical, .badge.failed) {
-  border-color: rgb(201 67 37 / 0.45);
-  background: rgb(201 67 37 / 0.08);
-  color: #9e2f16;
+  border-color: rgb(213 50 13 / 0.45);
+  background: rgb(213 50 13 / 0.08);
+  color: #b02708;
 }
 body:has(.trace-light-page) .badge.moderate {
-  border-color: rgb(182 77 34 / 0.4);
-  background: rgb(255 98 56 / 0.1);
-  color: #8f3a14;
+  border-color: rgb(178 95 0 / 0.4);
+  background: rgb(178 95 0 / 0.1);
+  color: #8a4900;
 }
 body:has(.trace-light-page) :is(.badge.low, .badge.minimal, .badge.success) {
-  border-color: rgb(33 134 111 / 0.4);
-  background: rgb(33 134 111 / 0.08);
-  color: #17664f;
+  border-color: rgb(27 43 184 / 0.4);
+  background: rgb(27 43 184 / 0.08);
+  color: #14209a;
 }
 
 /* One divider between the walkthrough and the form, not two. */
@@ -198,7 +198,7 @@ body:has(.trace-light-page) :is(.badge.low, .badge.minimal, .badge.success) {
 }
 .report-page .show-more:hover:not(:disabled) {
   background: transparent;
-  color: #131519;
+  color: #141c5c;
   transform: none;
 }
 .report-page .compact-table th {
