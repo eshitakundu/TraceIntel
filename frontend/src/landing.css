@@ -191,7 +191,8 @@ body:has(.home-hero) main {
 .hero-meta .connection-pill button {
   padding: 4px 8px;
 }
-.home-hero h1 {
+.home-hero h1,
+.approvals-section h2 {
   max-width: 760px;
   margin: 42px 0 24px;
   font-size: clamp(38px, 4.6vw, 54px);
@@ -199,6 +200,11 @@ body:has(.home-hero) main {
   font-weight: 720;
   line-height: 0.98;
   letter-spacing: -0.055em;
+}
+.approvals-section {
+  margin-top: 104px;
+  border-top: 1px solid var(--line-2);
+  scroll-margin-top: 20px;
 }
 .hero-brief {
   display: grid;
@@ -316,7 +322,7 @@ body:has(.home-hero) main {
   text-transform: uppercase;
 }
 .case-file li small {
-  margin-top: 15px;
+  margin: 15px 0 16px;
   padding-top: 0;
   color: #4e5863;
   font: 11px/1.55 var(--font-mono);

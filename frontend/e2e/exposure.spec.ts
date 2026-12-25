@@ -6,7 +6,7 @@ test("explains the two timeframes and provides read-only analysis", async ({
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "What changed after you approved it?" }),
+    page.getByRole("heading", { name: "What is your agent about to sign?" }),
   ).toBeVisible();
   await expect(
     page.getByText(/No wallet connection, signing, or private information/),

@@ -19,7 +19,7 @@ export default function Layout() {
     const section = pathname.split("/")[1];
     document.title = section
       ? (titles[section] ?? "Page not found") + " | TraceIntel"
-      : "TraceIntel | On-Chain Exposure Intelligence";
+      : "TraceIntel | Pre-sign check for AI agents with wallets";
     const target = document.getElementById(window.location.hash.slice(1));
     if (target) target.scrollIntoView();
     else window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -64,8 +64,8 @@ export default function Layout() {
         <div className="footer-brand">
           <strong translate="no">TraceIntel</strong>
           <p>
-            Read-only approval forensics, and a pre-sign check for AI agents
-            that hold wallets.
+            A read-only pre-sign check for AI agents that hold wallets, and
+            forensics for old approvals.
           </p>
         </div>
         <p className="footer-credit">

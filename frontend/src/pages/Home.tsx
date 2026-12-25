@@ -3,7 +3,43 @@ import type { useHealth } from "../hooks/useHealth";
 import TransactionForm from "../components/TransactionForm";
 import DemoWalkthrough from "../components/DemoWalkthrough";
 
-const caseStages = [
+const signStages = [
+  {
+    key: "then",
+    label: "Your request",
+    title: "Send 50 USDC",
+    text: "You name the person to pay, in your own words.",
+    facts: [
+      ["Asset", "USDC"],
+      ["Amount", "50"],
+      ["To", "0x1111…1111"],
+    ],
+  },
+  {
+    key: "now",
+    label: "What it would sign",
+    title: "Pays someone else",
+    text: "The amount is right. The address is not.",
+    facts: [
+      ["Asset", "USDC"],
+      ["Amount", "50"],
+      ["To", "0x0000…beef"],
+    ],
+  },
+  {
+    key: "decision",
+    label: "Decision",
+    title: "Block",
+    text: "Your request names a different address.",
+    facts: [
+      ["Method", "Fixed rules"],
+      ["Evidence", "Cited"],
+      ["Signed", "Nothing"],
+    ],
+  },
+];
+
+const approvalStages = [
   {
     key: "then",
     label: "Approval",
@@ -116,13 +152,38 @@ const different = [
   },
 ];
 
+function CaseStages({ stages }: { stages: typeof signStages }) {
+  return (
+    <ol>
+      {stages.map((stage, index) => (
+        <li className={stage.key} key={stage.key}>
+          <span className="case-count">0{index + 1}</span>
+          <div>
+            <span>{stage.label}</span>
+            <strong>{stage.title}</strong>
+            <small>{stage.text}</small>
+            <dl>
+              {stage.facts.map(([term, value]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function Home() {
   const { state, retry } = useOutletContext<ReturnType<typeof useHealth>>();
   return (
     <>
       <section className="hero home-hero">
         <div className="hero-meta">
-          <span>Open-source approval forensics</span>
+          <span>Open-source guardrail for AI agents with wallets</span>
           <span role="status" className={"connection-pill " + state}>
             {state === "connected"
               ? "Live analysis ready"
@@ -134,14 +195,114 @@ export default function Home() {
             {state === "unavailable" && <button onClick={retry}>Retry</button>}
           </span>
         </div>
-        <h1>What changed after you approved it?</h1>
+        <h1>What is your agent about to sign?</h1>
         <div className="hero-brief">
           <p>
-            TraceIntel reconstructs an old token approval, compares it with live
-            on-chain state, and recommends whether to revoke it.
+            TraceIntel reads a transaction, permit or message before it is
+            signed, compares it with what you asked for, and answers allow, warn
+            or block.
           </p>
           <div className="hero-actions">
-            <a className="button" href="#walkthrough">
+            <Link className="button" to="/check">
+              Try the pre-sign check
+            </Link>
+            <a className="hero-text-link" href="#approvals">
+              Check an old approval
+            </a>
+          </div>
+        </div>
+        <div className="case-file" aria-label="Example pre-sign decision">
+          <header className="case-file-head">
+            <span>Example · nothing is signed or sent</span>
+            <code>Ethereum · transfer</code>
+          </header>
+          <CaseStages stages={signStages} />
+          <footer className="case-file-foot">
+            <span>Decoded</span>
+            <span>Simulated</span>
+            <span>Compared with your words</span>
+            <Link to="/check">Open the examples</Link>
+          </footer>
+        </div>
+      </section>
+      <section
+        className="pitch presign-section"
+        aria-labelledby="presign-title"
+      >
+        <div className="pitch-head">
+          <span className="pitch-marker">Before you sign</span>
+          <h2 id="presign-title">
+            A second opinion
+            <br />
+            <span className="dim">for AI agents with wallets.</span>
+          </h2>
+          <p>
+            An MCP server that reads a transaction or signature before an agent
+            signs it: approvals, permits, transfers, swaps, NFT listings. It
+            compares the payload with what the user asked for. Fixed rules
+            decide; a model only reads the request, and its reading must quote
+            the user&apos;s words.
+          </p>
+          <figure className="scoreboard">
+            <dl>
+              <div>
+                <dt>Allow</dt>
+                <dd>35</dd>
+              </div>
+              <div>
+                <dt>Warn</dt>
+                <dd>62</dd>
+              </div>
+              <div>
+                <dt>Block</dt>
+                <dd>3</dd>
+              </div>
+            </dl>
+            <figcaption>
+              Verdicts on 100 Ethereum approvals and batches, 24 Dec 2026. The
+              mix on real traffic, not an accuracy score.
+            </figcaption>
+          </figure>
+          <div className="presign-links">
+            <a
+              className="hero-text-link"
+              href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              How it works
+            </a>
+          </div>
+        </div>
+        <ul className="risk-ledger">
+          {presign.map((item, index) => (
+            <li key={item.signal}>
+              <span className="ledger-index" aria-hidden="true">
+                0{index + 1}
+              </span>
+              <div>
+                <span className="ledger-signal">{item.signal}</span>
+                <h3>{item.title}</h3>
+              </div>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section
+        className="home-hero approvals-section"
+        id="approvals"
+        aria-labelledby="approvals-title"
+      >
+        <h2 id="approvals-title">What changed after you approved it?</h2>
+        <div className="hero-brief">
+          <p>
+            The same tool looks back. Paste a transaction you already signed to
+            see what its approvals still allow today, and whether to revoke
+            them.
+          </p>
+          <div className="hero-actions">
+            <a className="hero-text-link" href="#walkthrough">
               Watch the 1:56 walkthrough
             </a>
             <a className="hero-text-link" href="#analyze">
@@ -154,26 +315,7 @@ export default function Home() {
             <span>Real example · recorded 16 Dec 2026</span>
             <code>Ethereum · 0x9f97…ca3d</code>
           </header>
-          <ol>
-            {caseStages.map((stage, index) => (
-              <li className={stage.key} key={stage.key}>
-                <span className="case-count">0{index + 1}</span>
-                <div>
-                  <span>{stage.label}</span>
-                  <strong>{stage.title}</strong>
-                  <small>{stage.text}</small>
-                  <dl>
-                    {stage.facts.map(([term, value]) => (
-                      <div key={term}>
-                        <dt>{term}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <CaseStages stages={approvalStages} />
           <footer className="case-file-foot">
             <span>Historical RPC</span>
             <span>Live state</span>
@@ -238,73 +380,6 @@ export default function Home() {
             </li>
           ))}
         </ol>
-      </section>
-      <section
-        className="pitch presign-section"
-        aria-labelledby="presign-title"
-      >
-        <div className="pitch-head">
-          <span className="pitch-marker">Before you sign</span>
-          <h2 id="presign-title">
-            A second opinion
-            <br />
-            <span className="dim">for AI agents with wallets.</span>
-          </h2>
-          <p>
-            An MCP server that reads a transaction or signature before an agent
-            signs it: approvals, permits, transfers, swaps, NFT listings. It
-            compares the payload with what the user asked for. Fixed rules
-            decide; a model only reads the request, and its reading must quote
-            the user&apos;s words.
-          </p>
-          <figure className="scoreboard">
-            <dl>
-              <div>
-                <dt>Allow</dt>
-                <dd>35</dd>
-              </div>
-              <div>
-                <dt>Warn</dt>
-                <dd>62</dd>
-              </div>
-              <div>
-                <dt>Block</dt>
-                <dd>3</dd>
-              </div>
-            </dl>
-            <figcaption>
-              Verdicts on 100 Ethereum approvals and batches, 24 Dec 2026. The mix
-              on real traffic, not an accuracy score.
-            </figcaption>
-          </figure>
-          <div className="presign-links">
-            <Link className="button" to="/check">
-              Try the pre-sign check
-            </Link>
-            <a
-              className="hero-text-link"
-              href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
-              target="_blank"
-              rel="noreferrer"
-            >
-              How it works
-            </a>
-          </div>
-        </div>
-        <ul className="risk-ledger">
-          {presign.map((item, index) => (
-            <li key={item.signal}>
-              <span className="ledger-index" aria-hidden="true">
-                0{index + 1}
-              </span>
-              <div>
-                <span className="ledger-signal">{item.signal}</span>
-                <h3>{item.title}</h3>
-              </div>
-              <p>{item.text}</p>
-            </li>
-          ))}
-        </ul>
       </section>
       <section
         className="pitch principles-section"
