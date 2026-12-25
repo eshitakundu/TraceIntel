@@ -233,6 +233,12 @@ body:has(.trace-light-page)
   font-weight: 600;
   text-decoration-color: currentColor;
 }
+.cheque .hero-actions {
+  flex-wrap: wrap;
+}
+.cheque .hero-actions a {
+  white-space: nowrap;
+}
 .cheque-lines {
   grid-column: 1 / -1;
   display: grid;
@@ -265,8 +271,8 @@ body:has(.trace-light-page)
   text-decoration-skip-ink: none;
 }
 .cheque-lines .stamp {
-  margin: -58px -120px -26px 150px;
-  font-size: 88px;
+  margin: -58px -120px -26px clamp(90px, 11.7vw, 150px);
+  font-size: clamp(62px, 6.9vw, 88px);
   mix-blend-mode: multiply;
 }
 .cheque + .hero-meta {
@@ -395,7 +401,7 @@ body:has(.trace-light-page)
 .case-file li > div > .stamp {
   margin: 0;
   color: #e2330d;
-  font-size: clamp(20px, 2.1vw, 25px);
+  font-size: clamp(19px, 1.95vw, 25px);
   font-weight: 900;
   white-space: nowrap;
 }
@@ -745,5 +751,8 @@ th {
   }
   .cheque-lines .stamp {
     font-size: clamp(32px, 11.4vw, 58px);
+  }
+  .verdict-card .stamp {
+    font-size: min(58px, 14vw);
   }
 }
