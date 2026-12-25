@@ -1,8 +1,29 @@
+<p align="center">
+  <a href="https://traceintel.eshita.dev/check"><img src="docs/images/header.svg" width="100%" alt="What is your agent about to sign? You asked your agent to send 50 USDC to 0x1111…1111. The cheque it wrote pays 0x0000…beef, so it is stamped BLOCK."></a>
+</p>
+
+<p align="center">
+  <a href="https://traceintel.eshita.dev">Live app</a> ·
+  <a href="https://traceintel.eshita.dev/check">Pre-sign check</a> ·
+  <a href="https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view">1:56 walkthrough</a> ·
+  <a href="docs/presign.md">Pre-sign design</a> ·
+  <a href="docs/agents.md">Agent design</a> ·
+  <a href="evals/README.md">Evaluations</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/api.md">API</a>
+</p>
+
 # TraceIntel
 
 **A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. A [signing guard](#enforce-it-the-signing-guard) can enforce that answer in front of the wallet. You can also [try it in the browser](https://traceintel.eshita.dev/check) with ready-made examples. The same web app works in reverse: paste an old transaction and see what its approvals still allow today.
 
-[Live app](https://traceintel.eshita.dev) · [Pre-sign check](https://traceintel.eshita.dev/check) · [1:56 walkthrough](https://drive.google.com/file/d/1-5eEX6gudDaP5FLFxx9WotcHQ9CJlThD/view) · [Pre-sign design](docs/presign.md) · [Agent design](docs/agents.md) · [Evaluations](evals/README.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><img src="docs/images/allow.svg" width="100%" alt="Allow"><br>A published protocol contract, or exactly what the user asked for.</td>
+    <td width="33%" align="center" valign="top"><img src="docs/images/warn.svg" width="100%" alt="Warn"><br>An unknown spender, a rate that can't be checked, or a read that failed. Ask the owner first.</td>
+    <td width="33%" align="center" valign="top"><img src="docs/images/block.svg" width="100%" alt="Block"><br>A payment to someone else, an emptied wallet, or a blind signature. Don't sign.</td>
+  </tr>
+</table>
 
 ![The pre-sign check blocking a USDC transfer that pays a different address than the one the user asked for](docs/screenshots/presign-check.png)
 
@@ -11,6 +32,17 @@
 Wallet drains rarely need a hack. The victim signs something: an unlimited approval to a contract deployed that morning, a "login" that is really a Permit2 signature, an NFT listing for zero. An AI agent with a wallet is easier to talk into this than a person, through prompt injection in a web page or token name, or because a payload doesn't match what the user asked. Block explorers show what a transaction did, after the fact. An agent needs to know *before* signing.
 
 ## How it decides
+
+<img src="docs/images/flow.svg" width="100%" alt="The user's request, the payload and the chain all go into fixed rules, which answer allow, warn or block.">
+
+1. **Decode** what the payload grants (ERC-20, Permit2 and NFT approvals; EIP-2612 and Permit2 signatures, also inside multicalls, Universal Router plans and EIP-7702 batches) and what it *sends* (transfers, ETH, swap outputs, router payments, Uniswap v4 takes, Seaport listings).
+2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
+3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
+4. **Compare** with the user's request, when the agent passes it.
+5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; a swap that returns under half of what it takes, by Chainlink prices → block; a swap into an unlisted token, with no minimum output, or at a rate that can't be checked → warn; adding liquidity → warn; free text to sign → warn; anything undecoded or unreadable → warn, never allow.
+
+<details>
+<summary>The full pipeline, step by step</summary>
 
 ```mermaid
 flowchart LR
@@ -28,11 +60,7 @@ flowchart LR
   V --> O[allow / warn / block<br/>+ reasons + evidence]
 ```
 
-1. **Decode** what the payload grants (ERC-20, Permit2 and NFT approvals; EIP-2612 and Permit2 signatures, also inside multicalls, Universal Router plans and EIP-7702 batches) and what it *sends* (transfers, ETH, swap outputs, router payments, Uniswap v4 takes, Seaport listings).
-2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
-3. **Read** the owner's balance and allowances, and investigate each spender at one block pinned by hash and revalidated: is it a key or a contract, an EIP-1967 proxy, a beacon or a diamond; who controls upgrades (through Safes, timelocks and `owner()` chains); who owns it; when it was deployed; is it one of 57 published protocol contracts.
-4. **Compare** with the user's request, when the agent passes it.
-5. **Decide** with fixed rules. Examples: a fresh unknown contract granted the whole balance → block; a listing that pays you nothing → block; a "sign in" that is actually a permit → block; a payment to an address other than the one the user typed, or of more than they asked → block; a call that empties two of your tokens and returns nothing → block; an unlimited approval to Uniswap's router → allow with advice; a swap that returns under half of what it takes, by Chainlink prices → block; a swap into an unlisted token, with no minimum output, or at a rate that can't be checked → warn; adding liquidity → warn; free text to sign → warn; anything undecoded or unreadable → warn, never allow.
+</details>
 
 ## Where the model fits, and why it can't make things up
 
