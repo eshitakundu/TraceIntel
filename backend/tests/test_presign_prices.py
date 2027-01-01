@@ -19,8 +19,8 @@ from app.evaluation.presign import (
 )
 from app.presign.intents import Decoded, TxInput, decode_transaction_intent
 from app.presign.prices import BTC, ETH, Prices, feed_base
+from app.presign.report import PresignReport
 from app.presign.rules import price_reasons
-from app.presign.service import PresignReport
 from app.presign.swaps import Swap
 from app.presign.tokens import NATIVE, REGISTRY
 from test_presign_review import swap, traded

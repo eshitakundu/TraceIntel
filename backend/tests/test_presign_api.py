@@ -82,7 +82,7 @@ def test_text_with_half_a_character_still_gets_a_report() -> None:
 
 def test_each_endpoint_keeps_its_own_hourly_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     visitor = str(uuid4())  # the tests share a database, and so its counters
-    monkeypatch.setattr("app.api.routes.analysis.client_bucket", lambda ip: visitor)
+    monkeypatch.setattr("app.api.protection.client_bucket", lambda ip: visitor)
     app = create_app(Settings(openrouter_api_key="", openrouter_model="", requests_per_hour=1))
     with TestClient(app) as client:
         app.state.analysis.client = httpx.AsyncClient(transport=scripted_chain(ChainState()))

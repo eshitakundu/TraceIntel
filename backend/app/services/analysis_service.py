@@ -25,7 +25,7 @@ from app.config import Settings
 from app.models.blockchain import Coverage
 from app.models.report import AnalysisJob, AnalysisRequest, Report
 from app.risk.engine import evaluate
-from app.services.repository import ReportRepository
+from app.storage.sql_repository import SqlReportRepository
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,9 @@ def failure_site(exc: BaseException) -> str:
 
 
 class AnalysisService:
-    def __init__(self, repository: ReportRepository, settings: Settings, client: httpx.AsyncClient):
+    def __init__(
+        self, repository: SqlReportRepository, settings: Settings, client: httpx.AsyncClient
+    ):
         self.repository, self.settings, self.client = repository, settings, client
         self.tasks: set[asyncio.Task[None]] = set()
         self.semaphore = asyncio.Semaphore(settings.max_concurrent_analyses)

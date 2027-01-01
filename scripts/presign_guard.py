@@ -25,7 +25,8 @@ from app.blockchain.rpc_client import RpcClient  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.presign.guard import Guard, Policy, create_guard_app  # noqa: E402
 from app.presign.intents import ADDRESS, Decoded  # noqa: E402
-from app.presign.service import PresignReport, check  # noqa: E402
+from app.presign.report import PresignReport  # noqa: E402
+from app.presign.service import check  # noqa: E402
 
 
 def address(value: str) -> str:

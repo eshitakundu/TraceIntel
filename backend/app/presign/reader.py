@@ -7,13 +7,12 @@ repair with the exact problems; after that, or on any model failure, the rule-ba
 reader is used. Imported lazily: NOOA needs a Unix platform.
 """
 
-import asyncio
 from typing import Any
 
 from nooa import Agent, PredictStrategy, strategy
 from nooa.config import PredictConfig
 
-from app.agents.service import describe_failure, is_format_failure, model_client
+from app.agents.validation import SelectionRejected
 from app.config import Settings
 from app.presign.expectation import (
     MAX_REQUEST_CHARS,
@@ -21,7 +20,8 @@ from app.presign.expectation import (
     baseline_reading,
     grounding_problems,
 )
-from app.presign.service import RequestReading
+from app.presign.model import ask_model
+from app.presign.report import RequestReading
 
 READ_TIMEOUT = 30
 
@@ -49,43 +49,25 @@ class RequestReader(Agent):
 async def read_request(
     request: str, settings: Settings | None = None, llm: Any = None
 ) -> RequestReading:
-    settings = settings or Settings()
     text = request[:MAX_REQUEST_CHARS]
-    owned = llm is None and bool(settings.llm_api_key)
-    reason: str | None = None
-    try:
-        if owned:
-            try:
-                llm = model_client(settings)
-            except Exception as exc:
-                reason, llm = describe_failure(exc), None
-        if llm is None and reason is None:
-            reason = "No model configured."
-        if llm is not None:
-            feedback = ""
-            for _ in (1, 2):
-                try:
-                    async with asyncio.timeout(READ_TIMEOUT):
-                        reading = await RequestReader(llm=llm).read(text, feedback)
-                    problems = grounding_problems(reading, text)
-                    if not problems:
-                        return RequestReading(
-                            author="model",
-                            model=settings.llm_model or getattr(llm, "model", None),
-                            expectation=reading,
-                        )
-                    feedback = "; ".join(problems)
-                    reason = "The model's reading was not grounded in the request twice."
-                except Exception as exc:
-                    reason = describe_failure(exc)
-                    if not is_format_failure(exc):
-                        break
-                    feedback = "Return only a valid JSON object for the required schema."
+
+    async def ask(model: Any, feedback: str) -> Expectation:
+        reading = await RequestReader(llm=model).read(text, feedback)
+        if problems := grounding_problems(reading, text):
+            raise SelectionRejected(problems)
+        return reading
+
+    reading, model, reason = await ask_model(
+        ask,
+        settings,
+        llm,
+        READ_TIMEOUT,
+        "The model's reading was not grounded in the request twice.",
+    )
+    if reading is None:
         return RequestReading(
             author="baseline",
             expectation=baseline_reading(text),
-            reason=(reason or "") + " Read with rules.",
+            reason=f"{reason} Read with rules.",
         )
-    finally:
-        if owned and llm is not None:
-            await llm.aclose()
+    return RequestReading(author="model", model=model, expectation=reading)

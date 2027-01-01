@@ -9,20 +9,18 @@ import json
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
 from app.agents.catalog import Catalog, amount, safe_label, short
 from app.agents.tools import TOOLS, SpenderFacts, ToolContext, ToolResult
 from app.blockchain.chains import Chain
 from app.blockchain.rpc_client import RpcClient, RpcError
-from app.models.base import FrozenModel
 from app.models.blockchain import Evidence
-from app.models.interpretation import CitedClaim, ReportDraft, ToolName
-from app.presign.expectation import Expectation, baseline_reading, compare
+from app.models.interpretation import CitedClaim, ToolName
+from app.presign.expectation import baseline_reading, compare
 from app.presign.intents import (
     MAX_INTENTS,
     Decoded,
-    Intent,
     Listing,
     ListingItem,
     TxInput,
@@ -31,7 +29,14 @@ from app.presign.intents import (
 from app.presign.outflows import NATIVE, Outflow
 from app.presign.prices import Prices, exchanged, read_prices
 from app.presign.reads import State, TokenInfo, read_state, read_tokens
-from app.presign.rules import Facts, Reason, Severity, dollars, evaluate, trade_of
+from app.presign.report import (
+    BlockRef,
+    CheckStep,
+    PresignReport,
+    RequestReading,
+    baseline_explanation,
+)
+from app.presign.rules import Facts, dollars, evaluate, trade_of
 from app.presign.simulation import AssetChange, Simulation, simulate, undeclared
 from app.presign.tokens import listed_name
 
@@ -39,69 +44,6 @@ CHECK_TIMEOUT = 20
 # Dating an unknown spender walks past blocks, so tools get more time than a single read.
 TOOL_TIMEOUT = 12
 MAX_INPUT_EVIDENCE = 20_000
-
-
-class BlockRef(FrozenModel):
-    number: int
-    hash: str
-    timestamp: int
-
-
-class CheckStep(FrozenModel):
-    name: str
-    permission_id: str
-    status: Literal["ok", "error"]
-    duration_ms: int
-
-
-class Explanation(FrozenModel):
-    author: Literal["model", "baseline"]
-    model: str | None = None
-    summary: tuple[CitedClaim, ...]
-    findings: tuple[CitedClaim, ...] = ()
-    uncertainties: tuple[CitedClaim, ...] = ()
-    reason: str | None = None
-
-
-class RequestReading(FrozenModel):
-    """How the user's request was read, and by whom."""
-
-    author: Literal["model", "baseline"]
-    model: str | None = None
-    expectation: Expectation
-    reason: str | None = None
-
-
-class PresignReport(FrozenModel):
-    verdict: Severity
-    headline: str
-    chain: str
-    source: Literal["transaction", "signature", "message"]
-    function: str | None
-    intents: tuple[Intent, ...]
-    reasons: tuple[Reason, ...]
-    # Reasons that fired but did not fit in the list above.
-    reasons_omitted: int = 0
-    claims: tuple[CitedClaim, ...]
-    evidence: tuple[Evidence, ...]
-    coverage_gaps: tuple[str, ...]
-    block: BlockRef | None
-    checks: tuple[CheckStep, ...]
-    explanation: Explanation | None = None
-    request: RequestReading | None = None
-    # What executing the transaction did. None for signatures and messages.
-    simulation: Simulation | None = None
-    duration_ms: int
-    note: str = "Read-only check. Nothing was signed or sent."
-
-    def to_json(self) -> dict[str, Any]:
-        """JSON for agents: evidence data as objects rather than encoded strings."""
-        data = self.model_dump(mode="json")
-        data["evidence"] = [
-            {"id": e.id, "source": e.source, "description": e.description, "data": e.data()}
-            for e in self.evidence
-        ]
-        return data
 
 
 def _ms(started: float) -> int:
@@ -208,25 +150,6 @@ def intent_claims(facts: Facts, input_id: str, state_id: str | None) -> list[Cit
             text += " Permit2 has no allowance from this owner for the token yet."
         claims.append(CitedClaim(id=f"{pid}:reach", text=text, evidence_ids=(state_id,)))
     return claims
-
-
-def baseline_explanation(catalog: Catalog, reasons: int) -> ReportDraft:
-    claims = catalog.by_id()
-    verdicts = [f"v{i}" for i in range(reasons) if f"v{i}" in claims]
-    support = [c for c in claims if c.startswith("p") and ":" not in c] + [
-        c for c in claims if c.startswith("p") and c.endswith((":reach", ":spender", ":control"))
-    ]
-    gaps = [c for c in claims if c.startswith("gap:")]
-    return ReportDraft(
-        summary=verdicts[:2] or support[:1] or ["input"],
-        findings=support[:4],
-        uncertainties=gaps[:3],
-    )
-
-
-def expand(ids: list[str], catalog: Catalog) -> tuple[CitedClaim, ...]:
-    claims = catalog.by_id()
-    return tuple(claims[i] for i in dict.fromkeys(ids) if i in claims)
 
 
 class BlockMoved(Exception):
@@ -745,13 +668,8 @@ async def check(
         try:
             from app.presign.explain import explain_verdict  # loads NOOA only when asked
         except ImportError:  # NOOA needs fcntl/SIGUSR2 (Linux or macOS)
-            draft = baseline_explanation(catalog, len(reasons))
-            explanation = Explanation(
-                author="baseline",
-                summary=expand(draft.summary, catalog),
-                findings=expand(draft.findings, catalog),
-                uncertainties=expand(draft.uncertainties, catalog),
-                reason="Model explanations need Linux or macOS. Showing rule-based explanation.",
+            explanation = baseline_explanation(
+                catalog, len(reasons), "Model explanations need Linux or macOS."
             )
         else:
             explanation = await explain_verdict(catalog, decision, len(reasons), settings, llm)

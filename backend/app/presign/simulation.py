@@ -28,6 +28,7 @@ from eth_abi.exceptions import DecodingError
 from eth_utils.crypto import keccak
 from pydantic import Field
 
+from app.blockchain.event_decoder import APPROVAL, BATCH, OPERATOR, SINGLE, TRANSFER
 from app.blockchain.exposure_analyzer import decode_label, decode_uint
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.base import FrozenModel
@@ -71,11 +72,6 @@ def topic(signature: str) -> str:
     return "0x" + keccak(text=signature).hex()
 
 
-TRANSFER = topic("Transfer(address,address,uint256)")
-TRANSFER_SINGLE = topic("TransferSingle(address,address,address,uint256,uint256)")
-TRANSFER_BATCH = topic("TransferBatch(address,address,address,uint256[],uint256[])")
-APPROVAL = topic("Approval(address,address,uint256)")
-APPROVAL_FOR_ALL = topic("ApprovalForAll(address,address,bool)")
 PERMIT2_EVENTS = {
     topic("Approval(address,address,address,uint160,uint48)"),
     topic("Permit(address,address,address,uint160,uint48,uint48)"),
@@ -220,10 +216,10 @@ def _read_log(
     elif head == TRANSFER and len(words) == 3:
         sender, receiver = words[:2]
         moved = [(int(topics[3], 16), 1)]
-    elif head == TRANSFER_SINGLE and len(words) == 3:
+    elif head == SINGLE and len(words) == 3:
         sender, receiver = words[1:]
         moved = [abi_decode(["uint256", "uint256"], data)]
-    elif head == TRANSFER_BATCH and len(words) == 3:
+    elif head == BATCH and len(words) == 3:
         sender, receiver = words[1:]
         moved = list(zip(*abi_decode(["uint256[]", "uint256[]"], data), strict=True))
     # The receiver comes last in a Transfer, and in the Deposit of a wrapped token.
@@ -264,7 +260,7 @@ def _read_log(
         seen.collections.add(address)
         if int(words[1], 16):
             _add(seen.nft_approvals, (address, int(topics[3], 16), words[1]))
-    elif head == APPROVAL_FOR_ALL and words[0] == owner and len(words) == 2:
+    elif head == OPERATOR and words[0] == owner and len(words) == 2:
         seen.collections.add(address)
         _add(seen.operators, (address, words[1]))
     # Any other event naming the signer (WETH's Deposit, a vault share) is worth a look.

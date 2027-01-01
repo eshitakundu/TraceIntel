@@ -52,7 +52,8 @@ from app.presign.reads import (
     SUPPORTS_ERC721,
     SYMBOL,
 )
-from app.presign.service import PresignReport, check
+from app.presign.report import PresignReport
+from app.presign.service import check
 from app.presign.simulation import TX_GAS
 
 OWNER = "0x" + "0a" * 20

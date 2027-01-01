@@ -40,7 +40,7 @@ A planner (model or deterministic baseline) chooses read-only follow-up checks w
 
 ## Services and persistence
 
-`AnalysisService` owns sequencing and bounded async work. It depends on a `ReportRepository` protocol, not SQLAlchemy. The SQL adapter supports SQLite and PostgreSQL, with schema history in Alembic.
+`AnalysisService` owns sequencing and bounded async work. It stores through `SqlReportRepository`, which supports SQLite and PostgreSQL, with schema history in Alembic.
 
 Jobs persist their real stage. Cache keys combine chain, hash, pipeline version, a five-minute snapshot bucket and the interpretation configuration; cached reports revalidate their block hash before reuse. Every job update is conditional on this process holding a live lease, and an update that no longer applies stops the work. A heartbeat renews leases every 15 seconds. It fails closed while the database is unhealthy, cancels local work only after three missed beats (before the 60-second lease could be recovered elsewhere) and heals by itself.
 
