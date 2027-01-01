@@ -31,6 +31,17 @@ def service(request: Request) -> AnalysisService:
     return value
 
 
+async def reserve(request: Request, app: AnalysisService, scope: str, limit: int) -> None:
+    """Count one request against this visitor's hourly limit, or refuse it."""
+    ip = request.client.host if request.client else "unknown"
+    if trusted_proxy(request, app.settings):
+        ip = request.headers.get("x-traceintel-client-ip", ip)
+    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
+    key = f"{scope}:{hashlib.sha256(client_bucket(ip).encode()).hexdigest()}:{hour}"
+    if not await app.repository.reserve_budget(key, limit):
+        raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
+
+
 @router.get("/chains", tags=["networks"])
 async def supported_chains(request: Request) -> list[dict[str, str | int]]:
     return [
@@ -50,13 +61,7 @@ async def analyze(payload: AnalysisRequest, request: Request) -> AnalysisJob:
     app = service(request)
     if not request.app.state.lease_healthy:
         raise HTTPException(503, "Job coordination is unavailable. Retry later.")
-    ip = request.client.host if request.client else "unknown"
-    if trusted_proxy(request, app.settings):
-        ip = request.headers.get("x-traceintel-client-ip", ip)
-    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
-    key = f"ip:{hashlib.sha256(client_bucket(ip).encode()).hexdigest()}:{hour}"
-    if not await app.repository.reserve_budget(key, app.settings.requests_per_hour):
-        raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
+    await reserve(request, app, "ip", app.settings.requests_per_hour)
     try:
         return await app.submit(payload)
     except ValueError as exc:

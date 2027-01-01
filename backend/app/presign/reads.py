@@ -10,17 +10,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from eth_abi.exceptions import DecodingError
-from eth_utils.crypto import keccak
 
 from app.blockchain.exposure_analyzer import decode_label, decode_uint
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.blockchain import Evidence
-from app.presign.intents import PERMIT2, Intent
-
-
-def selector(signature: str) -> str:
-    return "0x" + keccak(text=signature).hex()[:8]
-
+from app.presign.intents import PERMIT2, Intent, selector
 
 BALANCE_OF = selector("balanceOf(address)")
 ALLOWANCE = selector("allowance(address,address)")

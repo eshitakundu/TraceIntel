@@ -338,6 +338,7 @@
   white-space: nowrap;
   color: var(--ink-2);
 }
+/* ExposurePanel joins "state-" and the status. */
 .state-ACTIVE,
 .state-PARTIALLY_ACTIVE {
   color: #ffd8a0;
@@ -488,30 +489,6 @@
   background: rgb(255 255 255 / 0.03);
   color: var(--ink-3) !important;
 }
-.approval-card,
-.contract-card,
-.signal-card {
-  margin: 12px 0;
-  padding: 20px 22px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: rgb(0 0 0 / 0.22);
-}
-.approval-card dl,
-.contract-card dl {
-  margin-bottom: 4px;
-}
-.signal-card h3 {
-  margin: 14px 0 4px;
-  font-size: 16px;
-}
-.signal-card p {
-  margin: 0 0 12px;
-}
-.signal-card details code {
-  font-size: 12px;
-  color: var(--ink-3);
-}
 .severity {
   padding: 3px 10px;
   border-radius: 999px;
@@ -537,23 +514,6 @@
 .points {
   font: 12px var(--font-mono);
   color: var(--ink-3);
-}
-.coverage-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  margin-bottom: 8px;
-  padding: 16px 18px;
-  border-radius: var(--radius);
-  border: 1px solid rgb(255 189 89 / 0.28);
-  background: rgb(255 189 89 / 0.05);
-  font-size: 13.5px;
-  color: #ffe2b8;
-}
-.coverage-banner a {
-  margin-left: auto;
-  color: #ffe2b8;
 }
 .coverage-row {
   display: flex;
@@ -715,13 +675,6 @@
   }
   .coverage-row .badge {
     flex-basis: auto;
-  }
-  .coverage-banner a {
-    margin-left: 0;
-  }
-  .contract-card .section-heading {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 
@@ -926,6 +879,7 @@
   color: var(--ink-3);
   background: rgb(255 255 255 / 0.05);
 }
+/* ReportSections joins "role-" and the owner role. */
 .role-sender {
   color: var(--cobalt-3);
   background: rgb(106 130 255 / 0.12);
@@ -1056,9 +1010,6 @@
   background: #dfe6f6;
 }
 .report-page .permission-card,
-.report-page .approval-card,
-.report-page .contract-card,
-.report-page .signal-card,
 .report-page .action-card,
 .report-page .raw-evidence,
 .report-page .comparison-side,
@@ -1100,15 +1051,6 @@
 .report-page .severity.high,
 .report-page .severity.critical {
   color: #b02708;
-}
-.report-page .coverage-banner {
-  border-radius: 0;
-  border-color: rgb(178 95 0 / 0.36);
-  background: rgb(178 95 0 / 0.065);
-  color: #6f3b00;
-}
-.report-page .coverage-banner a {
-  color: #6f3b00;
 }
 .report-page .author-chip.model {
   color: #fff;

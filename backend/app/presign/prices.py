@@ -17,7 +17,8 @@ from eth_abi.exceptions import DecodingError
 from app.blockchain.exposure_analyzer import decode_uint
 from app.blockchain.rpc_client import RpcClient, RpcError
 from app.models.blockchain import Evidence
-from app.presign.reads import DECIMALS, arg, selector
+from app.presign.intents import selector
+from app.presign.reads import DECIMALS, arg
 from app.presign.tokens import NATIVE, REGISTRY
 
 if TYPE_CHECKING:

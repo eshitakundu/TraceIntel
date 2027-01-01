@@ -278,7 +278,7 @@ def _decode_data(owner: str, to: str, data: str, depth: int) -> Decoded:
             note="Plain value transfer with no calldata; it grants no token permission.",
         )
     if data[:10] in NO_GRANT:
-        return _router_call(owner, to, data, depth)
+        return _router_call(owner, to, data)
     if data[:10] in TRANSFER_SELECTORS:
         moved = TRANSFER_SELECTORS[data[:10]]
         try:
@@ -547,7 +547,7 @@ def _no_grant(function: str, note: str) -> Decoded:
     return Decoded(source="transaction", status="no_approval", function=function, note=note)
 
 
-def _router_call(owner: str, to: str, data: str, depth: int) -> Decoded:
+def _router_call(owner: str, to: str, data: str) -> Decoded:
     signature, path = NO_GRANT[data[:10]]
     name = signature.split("(")[0]
     if to not in KNOWN_CONTRACTS:
