@@ -5,16 +5,13 @@ with the rule-based reader here; the MCP server, run by its operator, may use a 
 """
 
 import asyncio
-import hashlib
 import json
-from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
-from app.api.protection import trusted_proxy
-from app.api.routes.analysis import client_bucket
+from app.api.routes.analysis import reserve
 from app.blockchain.chains import chains
 from app.blockchain.rpc_client import RpcClient
 from app.presign.intents import (
@@ -60,20 +57,10 @@ class PresignRequest(BaseModel):
         return self
 
 
-async def reserve(request: Request, app: AnalysisService, scope: str) -> None:
-    ip = request.client.host if request.client else "unknown"
-    if trusted_proxy(request, app.settings):
-        ip = request.headers.get("x-traceintel-client-ip", ip)
-    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
-    key = f"{scope}:{hashlib.sha256(client_bucket(ip).encode()).hexdigest()}:{hour}"
-    if not await app.repository.reserve_budget(key, app.settings.requests_per_hour * 3):
-        raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
-
-
 @router.post("/presign", response_model=dict[str, Any])
 async def presign(payload: PresignRequest, request: Request) -> Response:
     app: AnalysisService = request.app.state.analysis
-    await reserve(request, app, "presign-ip")
+    await reserve(request, app, "presign-ip", app.settings.requests_per_hour * 3)
     rules_only = app.settings.model_copy(
         update={"openrouter_api_key": SecretStr(""), "nvidia_api_key": SecretStr("")}
     )

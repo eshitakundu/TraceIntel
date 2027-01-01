@@ -22,21 +22,16 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from eth_utils.crypto import keccak
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.blockchain.chains import chains  # noqa: E402
 from app.blockchain.rpc_client import RpcClient  # noqa: E402
 from app.config import Settings  # noqa: E402
-from app.presign.intents import TxInput, decode_transaction_intent  # noqa: E402
+from app.presign.intents import TxInput, decode_transaction_intent, selector  # noqa: E402
 from app.presign.service import check  # noqa: E402
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-
-
-def selector(signature: str) -> str:
-    return "0x" + keccak(text=signature).hex()[:8]
 
 
 APPROVALS = {

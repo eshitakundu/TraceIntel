@@ -2,8 +2,10 @@
 
 import json
 from typing import Any
+from uuid import uuid4
 
 import httpx
+import pytest
 from app.config import Settings
 from app.evaluation.presign import (
     KEY,
@@ -76,3 +78,18 @@ def test_text_with_half_a_character_still_gets_a_report() -> None:
     typed = erc2612_permit(KEY, 5) | {"note": "\ud800"}
     response = post({"kind": "typed_data", "owner": OWNER, "typed_data": typed})
     assert response.status_code == 200 and response.json()["verdict"] == "block"
+
+
+def test_each_endpoint_keeps_its_own_hourly_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    visitor = str(uuid4())  # the tests share a database, and so its counters
+    monkeypatch.setattr("app.api.routes.analysis.client_bucket", lambda ip: visitor)
+    app = create_app(Settings(openrouter_api_key="", openrouter_model="", requests_per_hour=1))
+    with TestClient(app) as client:
+        app.state.analysis.client = httpx.AsyncClient(transport=scripted_chain(ChainState()))
+        message = {"kind": "message", "message": SIWE}
+        codes = [client.post("/api/v1/presign", json=message).status_code for _ in range(4)]
+        assert codes == [200, 200, 200, 429]
+        analysis = {"chain": "ethereum", "transaction_hash": "0x" + "11" * 32}
+        assert client.post("/api/v1/analyses", json=analysis).status_code == 202
+        refused = client.post("/api/v1/analyses", json=analysis)
+        assert refused.status_code == 429 and refused.headers["retry-after"] == "3600"

@@ -218,7 +218,7 @@ def baseline_explanation(catalog: Catalog, reasons: int) -> ReportDraft:
     ]
     gaps = [c for c in claims if c.startswith("gap:")]
     return ReportDraft(
-        summary=verdicts[:2] or [c for c in support[:1]] or ["input"],
+        summary=verdicts[:2] or support[:1] or ["input"],
         findings=support[:4],
         uncertainties=gaps[:3],
     )
