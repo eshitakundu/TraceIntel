@@ -952,8 +952,11 @@ body:has(.trace-light-page) .panel {
   .call-list td {
     display: block;
   }
-  .call-list td:first-child {
+  .reference-page .call-list td:first-child {
     padding-bottom: 0;
+  }
+  .reference-page .call-list td:last-child {
+    padding-top: 4px;
     border: 0;
   }
   /* Room for a thumb. */
@@ -976,6 +979,13 @@ body:has(.trace-light-page) .panel {
   }
   .register :is(.rest, .said) {
     display: none;
+  }
+}
+/* The whole menu still fits the narrowest phones. */
+@media (max-width: 374px) {
+  body:has(.home-hero, .trace-light-page) .site-header nav {
+    gap: 8px;
+    font-size: 3.9vw;
   }
 }
 @media (prefers-reduced-motion: reduce) {

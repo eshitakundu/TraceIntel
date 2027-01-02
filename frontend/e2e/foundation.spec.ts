@@ -86,6 +86,18 @@ for (const [device, viewport] of [
       }
   });
 
+test("the whole menu fits small phones", async ({ page }) => {
+  await page.goto("/methodology");
+  for (const width of [320, 344, 360, 375]) {
+    await page.setViewportSize({ width, height: 740 });
+    const right = await page
+      .locator(".site-header nav a")
+      .last()
+      .evaluate((link) => link.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(width - 19);
+  }
+});
+
 test("a link to the page you are on goes back to its top", async ({ page }) => {
   await page.goto("/methodology");
   await page.locator('.site-footer a[href="/methodology"]').click();
