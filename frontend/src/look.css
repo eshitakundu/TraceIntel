@@ -937,9 +937,9 @@ body:has(.trace-light-page) .panel {
   }
   body:has(.home-hero, .trace-light-page) .site-header nav {
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
-    font-size: 14.5px;
+    font-size: min(14.5px, 3.7vw); /* the whole menu fits at 320px */
   }
   .register-keys {
     grid-template-columns: minmax(0, 1fr);
@@ -979,13 +979,6 @@ body:has(.trace-light-page) .panel {
   }
   .register :is(.rest, .said) {
     display: none;
-  }
-}
-/* The whole menu still fits the narrowest phones. */
-@media (max-width: 374px) {
-  body:has(.home-hero, .trace-light-page) .site-header nav {
-    gap: 8px;
-    font-size: 3.9vw;
   }
 }
 @media (prefers-reduced-motion: reduce) {
