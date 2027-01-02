@@ -82,6 +82,7 @@ for (const path of [
   "/reports/saved-live",
   "/methodology",
   "/architecture",
+  "/docs",
   "/nope",
 ])
   test(`${path} opens with its own picture`, async ({ page }) => {

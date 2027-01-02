@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import type { useHealth } from "../hooks/useHealth";
 import TransactionForm from "../components/TransactionForm";
+import Command from "../components/Command";
 import DemoWalkthrough from "../components/DemoWalkthrough";
 import Register from "../components/Register";
 import SigningScene from "../components/SigningScene";
@@ -20,26 +20,6 @@ const setups = [
       "uv run python scripts/presign_guard.py --wallet-url http://127.0.0.1:8545",
   },
 ];
-
-function Command({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="command">
-      <code>{text}</code>
-      <button
-        type="button"
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1600);
-          })
-        }
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </div>
-  );
-}
 
 export default function Home() {
   const { state, retry } = useOutletContext<ReturnType<typeof useHealth>>();

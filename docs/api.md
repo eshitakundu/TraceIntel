@@ -1,6 +1,6 @@
 # Developer API
 
-Local base: http://localhost:8000/api/v1. Production clients use the public Cloudflare origin. OpenAPI: /openapi.json; interactive docs: /docs.
+Local base: http://localhost:8000/api/v1. Production clients use the public Cloudflare origin. OpenAPI: /openapi.json; the site's /docs page covers the same calls (`frontend/src/pages/ApiDocs.tsx`). Running the API locally also gives FastAPI's interactive docs at http://localhost:8000/docs.
 
 | Method | Path | Result |
 |---|---|---|

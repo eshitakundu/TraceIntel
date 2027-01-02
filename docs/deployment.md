@@ -56,7 +56,7 @@ The free allowance is finite: review compute, storage and traffic usage in Neon.
 
 ## Cloudflare Worker
 
-`frontend/wrangler.jsonc` preserves the ASSETS binding, SPA fallback and API/docs proxy routing. It stores the non-secret `API_ORIGIN=https://traceintel-api.onrender.com` and declares `API_PROXY_TOKEN` under `secrets.required`, supported by the installed Wrangler schema. This declaration provides development validation/type-generation metadata; it does not provision or rotate the secret.
+`frontend/wrangler.jsonc` preserves the ASSETS binding, SPA fallback and API proxy routing. It stores the non-secret `API_ORIGIN=https://traceintel-api.onrender.com` and declares `API_PROXY_TOKEN` under `secrets.required`, supported by the installed Wrangler schema. This declaration provides development validation/type-generation metadata; it does not provision or rotate the secret.
 
 Keep `API_PROXY_TOKEN` configured as a **runtime secret** in the existing Worker's Variables and Secrets settings. It must match Render's existing `TRACEINTEL_PROXY_TOKEN`. Never put its value in configuration files, browser variables, screenshots or logs. No other backend credentials belong in Cloudflare. Preserve the existing custom domain when deploying.
 

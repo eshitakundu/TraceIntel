@@ -89,6 +89,21 @@ const art = {
       return [-1, y];
     },
   },
+  // Shut at first, then the jaw drops and it speaks.
+  mouth: {
+    box: [0, 0, 1254, 1254],
+    span: 0.9,
+    act(x, y, seconds) {
+      const side = Math.abs(x - 634) / 330;
+      if (side >= 1 || y < 675) return [x, y];
+      const shut = 1 - ease((seconds - 0.5) / 1.6);
+      const lip = 675 + 145 * (1 - 0.85 * Math.min(1, shut) * (1 - side ** 2));
+      if (y < lip) return [x, 675 + ((y - 675) * 145) / (lip - 675)];
+      return y < 1180
+        ? [x, 820 + ((y - lip) * (1180 - 820)) / (1180 - lip)]
+        : [x, y];
+    },
+  },
   hourglass: { box: [0, 200, 1536, 824], span: 0.9 },
   plinth: { box: [0, 200, 1536, 824], span: 0.94 },
 } satisfies Record<string, Art>;

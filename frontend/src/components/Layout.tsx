@@ -14,6 +14,7 @@ const titles: Record<string, string> = {
   check: "Pre-sign check",
   methodology: "Methodology",
   architecture: "Architecture",
+  docs: "API docs",
   reports: "Transaction report",
   analysis: "Analysis",
   demo: "Recorded analysis",
@@ -35,7 +36,7 @@ export default function Layout() {
       event.shiftKey ||
       event.altKey ||
       link.origin !== window.location.origin ||
-      /^\/(docs|api\/)/.test(link.pathname) // served by the API, not by this app
+      /^\/(api\/|openapi)/.test(link.pathname) // served by the API, not by this app
     )
       return;
     if (link.pathname === window.location.pathname) {
@@ -84,7 +85,7 @@ export default function Layout() {
           </NavLink>
           <NavLink to="/methodology">Methodology</NavLink>
           <NavLink to="/architecture">Architecture</NavLink>
-          <a href="/docs">API docs</a>
+          <NavLink to="/docs">API docs</NavLink>
         </nav>
       </header>
       <main id="main-content" tabIndex={-1}>
@@ -113,7 +114,7 @@ export default function Layout() {
         <nav aria-label="Footer">
           <Link to="/methodology">Methodology</Link>
           <Link to="/architecture">Architecture</Link>
-          <a href="/docs">API docs</a>
+          <Link to="/docs">API docs</Link>
           <a
             href="https://github.com/eshitakundu/TraceIntel"
             target="_blank"

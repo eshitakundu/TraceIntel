@@ -57,6 +57,7 @@ const pages = [
   "/check",
   "/methodology",
   "/architecture",
+  "/docs",
   "/reports/saved-live",
   "/nope",
 ];
@@ -69,7 +70,13 @@ for (const [device, viewport] of [
   }) => {
     await page.setViewportSize(viewport);
     for (const from of pages)
-      for (const to of ["/check", "/methodology", "/architecture", "/"]) {
+      for (const to of [
+        "/check",
+        "/methodology",
+        "/architecture",
+        "/docs",
+        "/",
+      ]) {
         if (from === to) continue;
         await page.goto(from);
         await page
@@ -77,9 +84,6 @@ for (const [device, viewport] of [
           .click({ timeout: 3000 });
         await expect(page).toHaveURL(to);
       }
-    await page.goto("/methodology");
-    await page.locator('.site-header a[href="/docs"]').click();
-    await expect(page).toHaveURL("/docs");
   });
 
 test("a link to the page you are on goes back to its top", async ({ page }) => {

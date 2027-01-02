@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from app.config import Settings
 from app.main import create_app
@@ -11,6 +13,13 @@ def test_health_and_openapi() -> None:
         assert response.status_code == 200
         assert response.json() == {"status": "ok", "service": "traceintel-api", "version": "0.1.0"}
         assert "/api/v1/health" in client.get("/openapi.json").json()["paths"]
+
+
+def test_docs_page_lists_every_route() -> None:
+    page = Path(__file__).parents[2] / "frontend/src/pages/ApiDocs.tsx"
+    text = page.read_text(encoding="utf-8")
+    paths = create_app(Settings(environment="test")).openapi()["paths"]
+    assert [path for path in paths if f'"{path}"' not in text] == []
 
 
 def test_cors_is_explicit() -> None:

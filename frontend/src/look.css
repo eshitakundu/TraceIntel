@@ -465,10 +465,16 @@ body:has(.home-hero) .register-keys button:hover {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-body:has(.home-hero) .command button {
+body:has(.command) .command button {
   min-width: 84px;
   color: var(--oxblood);
   background: var(--marble);
+}
+.command.block {
+  align-items: flex-start;
+}
+.command.block code {
+  white-space: pre-wrap;
 }
 .approvals > p:not(.fine) {
   max-width: 46em;
@@ -601,7 +607,7 @@ body:has(.plate) main {
 .plate.eyes {
   height: clamp(390px, 64svh, 700px);
 }
-.plate.scales {
+.plate:is(.scales, .mouth) {
   height: clamp(460px, 74svh, 820px);
 }
 .plate canvas {
@@ -773,6 +779,26 @@ body:has(.trace-light-page) .panel {
   border: 0;
   border-top: 2px solid var(--oxblood);
 }
+.reference-page .calls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 30px 4vw;
+  margin-bottom: 60px;
+}
+.reference-page .calls h2 {
+  margin: 0 0 14px;
+  font-size: 23px;
+}
+.reference-page .note a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.reference-page td code {
+  color: inherit;
+  background: none;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
 .reference-page .points-cell {
   font: 24px var(--font-cut);
 }
@@ -918,6 +944,17 @@ body:has(.trace-light-page) .panel {
   .register-keys {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  /* Each path gets the full width, with its meaning under it. */
+  .call-list thead {
+    display: none;
+  }
+  .call-list td {
+    display: block;
+  }
+  .call-list td:first-child {
+    padding-bottom: 0;
+    border: 0;
   }
   /* Room for a thumb. */
   .site-footer nav a,

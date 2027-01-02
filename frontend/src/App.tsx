@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Plate from "./components/Plate";
 import Home from "./pages/Home";
 import Documentation from "./pages/Documentation";
+import ApiDocs from "./pages/ApiDocs";
 import AnalysisProgress from "./pages/AnalysisProgress";
 import PresignCheck from "./pages/PresignCheck";
 
@@ -48,6 +49,7 @@ export default function App() {
           path="architecture"
           element={<Documentation kind="architecture" />}
         />
+        <Route path="docs" element={<ApiDocs />} />
         <Route
           path="*"
           element={

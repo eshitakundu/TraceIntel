@@ -11,10 +11,7 @@ const DEFAULT_BODY_LIMIT = 4096;
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (
-      url.pathname.startsWith("/api/") ||
-      ["/docs", "/redoc", "/openapi.json"].includes(url.pathname)
-    ) {
+    if (url.pathname.startsWith("/api/") || url.pathname === "/openapi.json") {
       if (!env.API_ORIGIN || !env.API_PROXY_TOKEN) {
         return Response.json(
           { detail: "The API deployment is not configured." },
