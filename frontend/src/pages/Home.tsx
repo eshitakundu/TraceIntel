@@ -1,182 +1,99 @@
+import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import type { useHealth } from "../hooks/useHealth";
-import agent from "../assets/agent.svg";
-import Stamp from "../components/Stamp";
 import TransactionForm from "../components/TransactionForm";
 import DemoWalkthrough from "../components/DemoWalkthrough";
+import Register from "../components/Register";
+import SigningScene from "../components/SigningScene";
 
-const approvalStages = [
+const setups = [
   {
-    key: "then",
-    label: "Approval",
-    title: "USDC permission",
-    text: "A wallet approved the Aave V3 Pool to spend its USDC.",
-    facts: [
-      ["Approved", "13 Jan 2024"],
-      ["Amount", "Unlimited"],
-      ["Spender", "0x8787…a4e2"],
-    ],
+    title: "Let the agent ask",
+    text: "It gets a tool to call before signing. That is advice, and an agent can ignore advice.",
+    command:
+      "claude mcp add traceintel -- uv --directory /path/to/TraceIntel run python scripts/presign_mcp.py",
   },
   {
-    key: "now",
-    label: "Current state",
-    title: "Allowance active",
-    text: "Nearly three years later, the pool runs different code.",
-    facts: [
-      ["Allowance", "Unlimited"],
-      ["Balance", "0 USDC"],
-      ["Spender", "Upgraded"],
-    ],
-  },
-  {
-    key: "decision",
-    label: "Decision",
-    title: "Consider revoking",
-    text: "Any USDC this wallet receives could still be spent.",
-    facts: [
-      ["Risk", "Moderate"],
-      ["Evidence", "Cited"],
-      ["Method", "Rule-based"],
-    ],
+    title: "Or stand in front of the wallet",
+    text: "A guard sits before your local signer. Unless you say otherwise, only an allow gets through.",
+    command:
+      "uv run python scripts/presign_guard.py --wallet-url http://127.0.0.1:8545",
   },
 ];
 
-const why = [
-  {
-    signal: "Persistent",
-    title: "Approvals don't expire",
-    text: "An unlimited approval stays live long after the swap that needed it.",
-  },
-  {
-    signal: "Mutable",
-    title: "Spenders can change",
-    text: "An upgradeable spender can get new code after you said yes.",
-  },
-  {
-    signal: "Unresolved",
-    title: "Explorers show history",
-    text: "They show what happened, not what can still move your tokens.",
-  },
-];
-
-const how = [
-  {
-    key: "01",
-    title: "Decode",
-    text: "Reads the approvals and separates yours from contracts' own.",
-  },
-  {
-    key: "02",
-    title: "Check today",
-    text: "Reads each allowance, balance and spender at one pinned block.",
-  },
-  {
-    key: "03",
-    title: "Investigate",
-    text: "An agent profiles spenders: upgrades since approval, who controls them.",
-  },
-  {
-    key: "04",
-    title: "Advise",
-    text: "Revoke, verify or review, with every reason linked to evidence.",
-  },
-];
-
-const presign = [
-  {
-    signal: "Block",
-    verdict: "block" as const,
-    title: "Don't sign",
-    text: "The spender is a private key or a contract deployed days ago, a simulation empties the wallet, an NFT is listed for nothing, or the signature is a blind hash.",
-  },
-  {
-    signal: "Warn",
-    verdict: "warn" as const,
-    title: "Ask the owner first",
-    text: "Assets go to an address nobody confirmed, the spender is unknown, a swap's rate can't be checked, or a read failed.",
-  },
-  {
-    signal: "Allow",
-    verdict: "allow" as const,
-    title: "Nothing found",
-    text: "A published protocol contract, or exactly what the user asked for. A clean simulation alone never earns this.",
-  },
-];
-
-const different = [
-  {
-    rule: "Decision",
-    title: "Answers “should I revoke?”",
-    text: "Not a list of approvals: a cited recommendation for each live permission.",
-  },
-  {
-    rule: "Comparison",
-    title: "Notices what changed",
-    text: "Compares the spender at approval time with today, including upgrades and single-key control.",
-  },
-  {
-    rule: "Guardrail",
-    title: "AI that can't invent facts",
-    text: "The model picks from facts written by code. A validator rejects anything else, and a rule-based baseline keeps it honest.",
-  },
-];
+function Command({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="command">
+      <code>{text}</code>
+      <button
+        type="button"
+        onClick={() =>
+          void navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          })
+        }
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
 
 export default function Home() {
   const { state, retry } = useOutletContext<ReturnType<typeof useHealth>>();
   return (
-    <>
-      <section className="hero home-hero" aria-labelledby="hero-title">
-        <div className="cheque">
-          <div className="cheque-stub">
-            <p>
-              <span>You asked your agent</span>
-              Send <br />
-              50 USDC to <br />
-              0x1111…1111
-            </p>
-            <small>An example. Nothing is signed or sent.</small>
-          </div>
-          <div className="cheque-sheet">
-            <img
-              className="cheque-agent"
-              src={agent}
-              alt=""
-              width="384"
-              height="412"
-            />
-            <h1 id="hero-title" data-text="What is your agent about to sign?">
-              What is your agent about to sign?
-            </h1>
-            <p className="cheque-lead">
-              TraceIntel reads a transaction, permit or message before it is
-              signed, compares it with what you asked for, and answers allow,
-              warn or block.
-            </p>
-            <div className="hero-actions">
-              <Link className="button" to="/check">
-                Try the pre-sign check
-              </Link>
-              <a className="hero-text-link" href="#approvals">
-                Check an old approval
-              </a>
+    <div className="home-hero">
+      <SigningScene />
+
+      <section className="verdicts" aria-labelledby="verdicts-title">
+        <h2 id="verdicts-title">What it said to 100 real approvals</h2>
+        <Register />
+        <p className="fine">
+          Ethereum approvals and batches from 24 December 2026. They carry no
+          labels, so this shows what it answers, not how many thieves it
+          catches. Fixed rules decide. An AI model may read your request, but it
+          never sees the transaction and can&apos;t soften a verdict.{" "}
+          <a
+            href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            How it decides
+          </a>
+        </p>
+      </section>
+
+      <section className="setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Put it between your agent and your wallet</h2>
+        <div className="setup-ways">
+          {setups.map(({ title, text, command }) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <Command text={command} />
             </div>
-            <dl className="cheque-lines">
-              <dt>Pay to</dt>
-              <dd>
-                <mark>0x0000…beef</mark>
-              </dd>
-              <dt>Amount</dt>
-              <dd>50 USDC</dd>
-              <dt>Signature</dt>
-              <dd>
-                <Stamp verdict="block">Block</Stamp>
-              </dd>
-            </dl>
-          </div>
+          ))}
         </div>
-        <div className="hero-meta">
-          <span>Open-source guardrail for AI agents with wallets</span>
-          <span role="status" className={"connection-pill " + state}>
+      </section>
+
+      <section
+        className="approvals"
+        id="approvals"
+        aria-labelledby="approvals-title"
+      >
+        <h2 id="approvals-title">Already signed it? Look again.</h2>
+        <p>
+          In January 2024 a wallet gave Aave&apos;s pool unlimited access to its
+          USDC. The pool runs different code today, and that access is still
+          open. <Link to="/reports/saved-live">Read the report</Link>, or paste
+          a transaction of your own.
+        </p>
+        <TransactionForm ready={state === "connected"} />
+        <p className="fine">
+          Public chain data only. No wallet connection, no signing.{" "}
+          <span role="status" className="live-state">
             {state === "connected"
               ? "Live analysis ready"
               : state === "checking"
@@ -184,204 +101,15 @@ export default function Home() {
                 : state === "waking"
                   ? "Live analysis waking…"
                   : "Recorded demo available"}
-            {state === "unavailable" && <button onClick={retry}>Retry</button>}
           </span>
-        </div>
+          {state === "unavailable" && (
+            <button type="button" className="retry" onClick={retry}>
+              Retry
+            </button>
+          )}
+        </p>
+        <DemoWalkthrough />
       </section>
-      <section
-        className="pitch presign-section"
-        aria-labelledby="presign-title"
-      >
-        <div className="pitch-head">
-          <span className="pitch-marker">Before you sign</span>
-          <h2 id="presign-title">
-            A second opinion
-            <br />
-            <span className="dim">for AI agents with wallets.</span>
-          </h2>
-          <p>
-            An MCP server that reads a transaction or signature before an agent
-            signs it: approvals, permits, transfers, swaps, NFT listings. It
-            compares the payload with what the user asked for. Fixed rules
-            decide; a model only reads the request, and its reading must quote
-            the user&apos;s words.
-          </p>
-          <figure className="scoreboard">
-            <dl>
-              <div>
-                <dt>Allow</dt>
-                <dd>35</dd>
-              </div>
-              <div>
-                <dt>Warn</dt>
-                <dd>62</dd>
-              </div>
-              <div>
-                <dt>Block</dt>
-                <dd>3</dd>
-              </div>
-            </dl>
-            <figcaption>
-              Verdicts on 100 Ethereum approvals and batches, 24 Dec 2026. The
-              mix on real traffic, not an accuracy score.
-            </figcaption>
-          </figure>
-          <div className="presign-links">
-            <a
-              className="hero-text-link"
-              href="https://github.com/eshitakundu/TraceIntel/blob/main/docs/presign.md"
-              target="_blank"
-              rel="noreferrer"
-            >
-              How it works
-            </a>
-          </div>
-        </div>
-        <ul className="verdict-list">
-          {presign.map((item) => (
-            <li key={item.signal}>
-              <Stamp verdict={item.verdict}>{item.signal}</Stamp>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section
-        className="home-hero approvals-section"
-        id="approvals"
-        aria-labelledby="approvals-title"
-      >
-        <h2 id="approvals-title">What changed after you approved it?</h2>
-        <div className="hero-brief">
-          <p>
-            The same tool looks back. Paste a transaction you already signed to
-            see what its approvals still allow today, and whether to revoke
-            them.
-          </p>
-          <div className="hero-actions">
-            <a className="hero-text-link" href="#walkthrough">
-              Watch the 1:56 walkthrough
-            </a>
-            <a className="hero-text-link" href="#analyze">
-              Run a transaction
-            </a>
-          </div>
-        </div>
-        <div className="case-file" aria-label="Example TraceIntel decision">
-          <header className="case-file-head">
-            <span>Real example · recorded 16 Dec 2026</span>
-            <code>Ethereum · 0x9f97…ca3d</code>
-          </header>
-          <ol>
-            {approvalStages.map((stage) => (
-              <li className={stage.key} key={stage.key}>
-                <div>
-                  <span>{stage.label}</span>
-                  {stage.key === "decision" ? (
-                    <Stamp verdict="block">{stage.title}</Stamp>
-                  ) : (
-                    <strong>{stage.title}</strong>
-                  )}
-                  <small>{stage.text}</small>
-                  <dl>
-                    {stage.facts.map(([term, value]) => (
-                      <div key={term}>
-                        <dt>{term}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <footer className="case-file-foot">
-            <span>Historical RPC</span>
-            <span>Live state</span>
-            <span>Cited decision</span>
-            <Link to="/reports/saved-live">Open this report</Link>
-          </footer>
-        </div>
-      </section>
-      <DemoWalkthrough />
-      <div id="analyze" className="analyze-anchor">
-        <div className="analyze-intro">
-          <span>Use the live system</span>
-          <h2>Trace your own transaction.</h2>
-          <p>
-            Public chain data only. No wallet connection, signing, or private
-            information required.
-          </p>
-        </div>
-        <div>
-          <TransactionForm ready={state === "connected"} />
-        </div>
-      </div>
-      <section className="pitch risk-section" aria-labelledby="why-title">
-        <div className="pitch-head">
-          <span className="pitch-marker">Exposure, after the transaction</span>
-          <h2 id="why-title">
-            A finished transaction
-            <br />
-            <span className="dim">can leave access open.</span>
-          </h2>
-        </div>
-        <ul className="risk-ledger">
-          {why.map((item) => (
-            <li key={item.title}>
-              <div>
-                <span className="ledger-signal">{item.signal}</span>
-                <h3>{item.title}</h3>
-              </div>
-              <p>{item.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="pitch process-section" aria-labelledby="how-title">
-        <div className="pitch-head">
-          <span className="pitch-marker">One transaction, examined twice</span>
-          <h2 id="how-title">Four steps. One answer.</h2>
-        </div>
-        <ol className="process-trace">
-          {how.map((step) => (
-            <li key={step.key}>
-              <span className="trace-node" aria-hidden="true">
-                {step.key}
-              </span>
-              <div>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section
-        className="pitch principles-section"
-        aria-labelledby="different-title"
-      >
-        <div className="pitch-head">
-          <span className="pitch-marker">Built to show its work</span>
-          <h2 id="different-title">
-            Evidence first.
-            <br />
-            <span className="dim">AI where it helps.</span>
-          </h2>
-        </div>
-        <div className="principle-ledger">
-          {different.map((item) => (
-            <article key={item.title}>
-              <span>{item.rule}</span>
-              <div>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-    </>
+    </div>
   );
 }

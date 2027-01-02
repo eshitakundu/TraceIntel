@@ -1,3 +1,5 @@
+import Plate from "../components/Plate";
+
 const rules = [
   ["Unlimited ERC20 allowance", 30],
   ["Collection-wide NFT operator", 30],
@@ -85,16 +87,13 @@ export default function Documentation({
   const cards = kind === "methodology" ? methodology : architecture;
   return (
     <article className="document trace-light-page reference-page">
-      <div className="eyebrow">
-        {kind === "methodology"
-          ? "How TraceIntel reasons"
-          : "How TraceIntel is built"}
-      </div>
-      <h1>
-        {kind === "methodology"
-          ? "Evidence before interpretation."
-          : "A deliberate separation."}
-      </h1>
+      <Plate show={kind === "methodology" ? "scales" : "column"}>
+        <h1>
+          {kind === "methodology"
+            ? "Evidence before interpretation."
+            : "A deliberate separation."}
+        </h1>
+      </Plate>
       {kind === "methodology" ? (
         <>
           <p className="lead">

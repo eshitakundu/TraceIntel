@@ -11,11 +11,7 @@ export default function DemoWalkthrough() {
     >
       <div className="walkthrough-copy">
         <span className="walkthrough-label">Walkthrough · 1:56</span>
-        <h2 id="walkthrough-title">
-          Watch a permission
-          <br />
-          <span className="dim">become a decision.</span>
-        </h2>
+        <h2 id="walkthrough-title">Watch a permission become a decision.</h2>
         <p>
           Follow a real transaction from its original approval to today&apos;s
           allowance, spender changes and cited revoke advice.

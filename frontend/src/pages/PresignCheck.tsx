@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { checkBeforeSigning, isTemporaryApiError } from "../api/analysis";
 import { waitForReadiness } from "../api/readiness";
 import SimulationPanel from "../components/SimulationPanel";
+import Plate from "../components/Plate";
 import Stamp from "../components/Stamp";
 import { presignExamples, type PresignExample } from "../data/presignExamples";
 import type { useHealth } from "../hooks/useHealth";
@@ -138,7 +139,7 @@ export default function PresignCheck() {
       const next = await checkBeforeSigning(body, controller.signal);
       setReport(next);
       requestAnimationFrame(() =>
-        result.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
+        result.current?.scrollIntoView({ block: "start" }),
       );
     } catch (failure) {
       if (controller.signal.aborted) return;
@@ -196,18 +197,14 @@ export default function PresignCheck() {
 
   return (
     <div className="report-page trace-light-page presign-page">
-      <section className="report-header">
-        <div>
-          <div className="eyebrow">PRE-SIGN CHECK</div>
-          <h1>Check before you sign.</h1>
-          <p className="report-subtitle">
-            Paste what a wallet or an AI agent is about to sign. TraceIntel
-            decodes it, simulates it on the current chain, checks every address
-            involved, and answers allow, warn or block. Nothing is signed or
-            sent.
-          </p>
-        </div>
-      </section>
+      <Plate show="eyes">
+        <h1>Check before you sign.</h1>
+      </Plate>
+      <p className="lead">
+        Paste what a wallet or an AI agent is about to sign. TraceIntel decodes
+        it, simulates it on the current chain, checks every address involved,
+        and answers allow, warn or block. Nothing is signed or sent.
+      </p>
 
       <div className="presign-layout">
         <section className="panel presign-form" aria-labelledby="payload-title">
@@ -362,8 +359,10 @@ export default function PresignCheck() {
             </label>
             <p className="field-hint">
               Your own words. A payload that clearly does something else is
-              blocked, and one that can&apos;t be compared is a warning. A payment is no longer a warning when it is exactly what a plain
-              instruction here asks for, such as &ldquo;send 0.5 ETH to 0x&hellip;&rdquo;.
+              blocked, and one that can&apos;t be compared is a warning. A
+              payment is no longer a warning when it is exactly what a plain
+              instruction here asks for, such as &ldquo;send 0.5 ETH to
+              0x&hellip;&rdquo;.
             </p>
 
             <div className="form-bottom">

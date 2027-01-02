@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { drawn } from "./drawn";
 import fixture from "./fixtures/exposure-report.json" with { type: "json" };
 
 test("recorded walkthrough stays available while the backend wakes", async ({
@@ -107,6 +108,8 @@ for (const chain of ["ethereum", "monad"]) {
 test("report and homepage fit desktop, tablet and mobile; favicon is served", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/v1/ready", (route) =>
     route.fulfill({
       json: { status: "ok", service: "traceintel-api", version: "0.1.0" },
@@ -138,6 +141,7 @@ test("report and homepage fit desktop, tablet and mobile; favicon is served", as
         await expect(
           page.getByRole("heading", { name: "Then → Now" }),
         ).toBeVisible();
+        await drawn(page);
         if (width === 1440)
           await page.screenshot({
             path: "../docs/screenshots/exposure-dashboard.png",

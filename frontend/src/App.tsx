@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
+import Plate from "./components/Plate";
 import Home from "./pages/Home";
 import Documentation from "./pages/Documentation";
 import AnalysisProgress from "./pages/AnalysisProgress";
@@ -51,7 +52,9 @@ export default function App() {
           path="*"
           element={
             <section className="document trace-light-page missing-page">
-              <h1>Page not found</h1>
+              <Plate show="plinth">
+                <h1>Page not found</h1>
+              </Plate>
               <Link to="/">Return to workspace</Link>
             </section>
           }

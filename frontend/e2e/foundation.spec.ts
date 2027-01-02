@@ -5,7 +5,10 @@ test("connects to FastAPI and navigates documentation", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByText("Live analysis ready")).toBeVisible();
-  await page.getByRole("link", { name: "Methodology", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Methodology" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Evidence before interpretation." }),
   ).toBeVisible();
@@ -32,6 +35,8 @@ test("shows a real API failure and allows retry", async ({ page }) => {
   await page.route("**/api/v1/ready", (route) =>
     route.fulfill({ status: 503, body: "{}" }),
   );
+  // The faked clock would otherwise draw two minutes of moving dots.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install();
   await page.goto("/");
   await expect(page.getByText("Backend waking up…").first()).toBeVisible();

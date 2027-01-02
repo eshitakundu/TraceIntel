@@ -79,9 +79,9 @@
   box-shadow: var(--shadow-glass);
 }
 .metric-card.current {
-  border-color: rgb(106 130 255 / 0.35);
+  border-color: rgb(122 42 44 / 0.35);
   background:
-    linear-gradient(180deg, rgb(59 91 255 / 0.13), transparent 75%), var(--fill);
+    linear-gradient(180deg, rgb(122 42 44 / 0.13), transparent 75%), var(--fill);
 }
 .metric-value {
   display: flex;
@@ -259,7 +259,7 @@
 
 /* ——— Then → Now ——— */
 .exposure-section {
-  border-color: rgb(106 130 255 / 0.25);
+  border-color: rgb(122 42 44 / 0.25);
 }
 .exposure-section h2 {
   margin: 0;
@@ -352,8 +352,8 @@
 }
 .state-SUPERSEDED {
   color: var(--cobalt-3);
-  border-color: rgb(106 130 255 / 0.4);
-  background: rgb(106 130 255 / 0.08);
+  border-color: rgb(122 42 44 / 0.4);
+  background: rgb(122 42 44 / 0.08);
 }
 .comparison-grid {
   display: grid;
@@ -369,11 +369,11 @@
   background: rgb(255 255 255 / 0.02);
 }
 .comparison-side.now {
-  border-color: rgb(106 130 255 / 0.3);
+  border-color: rgb(122 42 44 / 0.3);
   background: linear-gradient(
     160deg,
-    rgb(59 91 255 / 0.14),
-    rgb(59 91 255 / 0.03)
+    rgb(122 42 44 / 0.14),
+    rgb(122 42 44 / 0.03)
   );
 }
 .comparison-side.now .label {
@@ -509,7 +509,7 @@
 }
 .severity.low {
   color: var(--cobalt-3);
-  border-color: rgb(106 130 255 / 0.35);
+  border-color: rgb(122 42 44 / 0.35);
 }
 .points {
   font: 12px var(--font-mono);
@@ -550,7 +550,7 @@
 }
 .raw-evidence:target {
   border-color: var(--cobalt-2);
-  box-shadow: 0 0 0 4px rgb(106 130 255 / 0.15);
+  box-shadow: 0 0 0 4px rgb(122 42 44 / 0.15);
 }
 .raw-evidence > summary {
   display: grid;
@@ -683,9 +683,9 @@
   margin-top: 16px;
   padding: 28px 30px;
   border-radius: var(--radius-xl);
-  border: 1px solid rgb(106 130 255 / 0.32);
+  border: 1px solid rgb(122 42 44 / 0.32);
   background:
-    linear-gradient(180deg, rgb(59 91 255 / 0.12), transparent 60%), var(--fill);
+    linear-gradient(180deg, rgb(122 42 44 / 0.12), transparent 60%), var(--fill);
   box-shadow: var(--shadow-glass);
 }
 .briefing-head {
@@ -713,8 +713,8 @@
 }
 .author-chip.model {
   color: #fff;
-  border-color: rgb(150 170 255 / 0.45);
-  background: rgb(59 91 255 / 0.35);
+  border-color: rgb(122 42 44 / 0.45);
+  background: rgb(122 42 44 / 0.35);
 }
 .briefing-summary {
   margin: 18px 0 6px;
@@ -837,7 +837,7 @@
 }
 .trace-actor.tool {
   color: var(--cobalt-3);
-  background: rgb(106 130 255 / 0.12);
+  background: rgb(122 42 44 / 0.12);
 }
 .trace-actor.reporter {
   color: var(--lime-2);
@@ -882,7 +882,7 @@
 /* ReportSections joins "role-" and the owner role. */
 .role-sender {
   color: var(--cobalt-3);
-  background: rgb(106 130 255 / 0.12);
+  background: rgb(122 42 44 / 0.12);
 }
 .metric-aside {
   margin-top: 4px !important;
@@ -942,12 +942,12 @@
 .report-page .briefing {
   border-radius: 0;
   border-color: var(--line-2);
-  background: #f8faff;
+  background: #f8f3eb;
   box-shadow: none;
 }
 .report-page .report-header {
   padding: 34px 32px;
-  border-top: 3px solid #1b2bb8;
+  border-top: 3px solid #3a0d12;
 }
 .report-page .report-header .eyebrow,
 .report-page .briefing-head .eyebrow {
@@ -960,22 +960,22 @@
   color: var(--ink-2);
 }
 .report-page .metric-card.current {
-  border-color: rgb(27 43 184 / 0.48);
-  background: rgb(27 43 184 / 0.055);
+  border-color: rgb(58 13 18 / 0.48);
+  background: rgb(58 13 18 / 0.055);
 }
 .report-page .meter {
   border-radius: 0;
-  background: #d3dcf2;
+  background: #dccfbe;
 }
 .report-page .meter i {
   border-radius: 0;
-  background: #1b2bb8;
+  background: #3a0d12;
 }
 .report-page .metric-card.current .meter i {
   background: var(--cobalt);
 }
 .report-page .report-actions > [role="status"] {
-  color: #14209a;
+  color: #5a161c;
 }
 .report-page .report-nav {
   gap: 0;
@@ -994,7 +994,7 @@
 }
 .report-page .report-nav a:hover {
   color: var(--ink);
-  background: rgb(27 43 184 / 0.045);
+  background: rgb(58 13 18 / 0.045);
 }
 .report-page .report-nav a.active {
   color: var(--cobalt-3);
@@ -1007,7 +1007,7 @@
 .report-page .severity,
 .report-page .role {
   border-radius: 0;
-  background: #dfe6f6;
+  background: #e5dacb;
 }
 .report-page .permission-card,
 .report-page .action-card,
@@ -1021,8 +1021,8 @@
   box-shadow: none;
 }
 .report-page .comparison-side.now {
-  border-color: rgb(27 43 184 / 0.36);
-  background: rgb(27 43 184 / 0.055);
+  border-color: rgb(58 13 18 / 0.36);
+  background: rgb(58 13 18 / 0.055);
 }
 .report-page .comparison-side.now .label,
 .report-page .state-SUPERSEDED,
@@ -1034,7 +1034,7 @@
 }
 .report-page .exposure-takeaway {
   border-radius: 0;
-  background: rgb(27 43 184 / 0.055);
+  background: rgb(58 13 18 / 0.055);
 }
 .report-page .state-ACTIVE,
 .report-page .state-PARTIALLY_ACTIVE,
@@ -1042,15 +1042,15 @@
 .report-page .trace-step.rejected .trace-actor,
 .report-page .trace-step.error .trace-actor,
 .report-page .trace-status {
-  color: #a82506;
+  color: #9a1a15;
 }
 .report-page .state-REVOKED,
 .report-page .trace-actor.reporter {
-  color: #14209a;
+  color: #5a161c;
 }
 .report-page .severity.high,
 .report-page .severity.critical {
-  color: #b02708;
+  color: #9a1a15;
 }
 .report-page .author-chip.model {
   color: #fff;
@@ -1059,30 +1059,30 @@
 }
 .report-page .trace-actor.tool,
 .report-page .role-sender {
-  background: rgb(27 43 184 / 0.08);
+  background: rgb(58 13 18 / 0.08);
 }
 .report-page .trace-step.rejected .trace-actor,
 .report-page .trace-step.error .trace-actor {
   background: rgb(178 95 0 / 0.08);
 }
 .report-page .trace-actor.reporter {
-  background: rgb(27 43 184 / 0.08);
+  background: rgb(58 13 18 / 0.08);
 }
 .report-page .trace-actor {
   border-radius: 0;
-  background: #dfe6f6;
+  background: #e5dacb;
 }
 .report-page .table-scroll {
   border-radius: 0;
   background: #fff;
 }
 .report-page th {
-  background: #dfe6f6;
+  background: #e5dacb;
 }
 .report-page pre {
   border-radius: 0;
-  background: #1b2bb8;
-  color: #f8faff;
+  background: #3a0d12;
+  color: #f8f3eb;
 }
 
 @media (max-width: 760px) {
