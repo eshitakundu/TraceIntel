@@ -1,3 +1,4 @@
+import Plate from "../components/Plate";
 import { useEffect, useState } from "react";
 import { useActiveSection } from "../hooks/useActiveSection";
 import type { useHealth } from "../hooks/useHealth";
@@ -139,6 +140,9 @@ export default function ReportPage() {
         (savedReport ? " recorded-report-page" : "")
       }
     >
+      <Plate show="key">
+        <h1>Transaction report.</h1>
+      </Plate>
       <div className="report-topline">
         <Link to="/">← New analysis</Link>
         <span className="label">
@@ -147,9 +151,7 @@ export default function ReportPage() {
       </div>
       <section className="report-header">
         <div>
-          <div className="eyebrow">{report.chain.toUpperCase()}</div>
-          <h1>Transaction report.</h1>
-          <p className="report-subtitle">
+          <p className="lead">
             What it allowed then, and what it still allows now.
           </p>
           <code className="hash">{report.transaction_hash}</code>
@@ -161,6 +163,7 @@ export default function ReportPage() {
             >
               {tx.status}
             </span>
+            <span className="chain">{report.chain}</span>
             <span>Block {tx.block_number.toLocaleString()}</span>
             <span>{new Date(tx.timestamp * 1000).toLocaleString()}</span>
           </div>

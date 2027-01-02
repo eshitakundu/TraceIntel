@@ -10,7 +10,7 @@ import "./pages.css";
 import "./report.css";
 import "./finish.css";
 import "./presign.css";
-import "./cheque.css";
+import "./look.css";
 
 // A deploy replaces the hashed files a tab opened earlier still asks for. The age check
 // stops a reload loop when a file is really missing.

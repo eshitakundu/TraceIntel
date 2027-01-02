@@ -4,12 +4,14 @@ import fixture from "./fixtures/exposure-report.json" with { type: "json" };
 test("explains the two timeframes and provides read-only analysis", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "What is your agent about to sign?" }),
+    page.getByRole("heading", { name: "Nothing signed unread." }),
   ).toBeVisible();
   await expect(
-    page.getByText(/No wallet connection, signing, or private information/),
+    page.getByText(/No wallet connection, no signing/),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", {
@@ -19,7 +21,6 @@ test("explains the two timeframes and provides read-only analysis", async ({
   await page.screenshot({
     path: "../docs/screenshots/landing.png",
     animations: "disabled",
-    fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -30,7 +31,6 @@ test("explains the two timeframes and provides read-only analysis", async ({
   await page.screenshot({
     path: "../docs/screenshots/landing-mobile.png",
     animations: "disabled",
-    fullPage: true,
   });
 });
 

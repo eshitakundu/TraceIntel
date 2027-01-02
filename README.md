@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://traceintel.eshita.dev/check"><img src="docs/images/header.svg" width="100%" alt="What is your agent about to sign? You asked your agent to send 50 USDC to 0x1111…1111. The cheque it wrote pays 0x0000…beef, so it is stamped BLOCK."></a>
+  <a href="https://traceintel.eshita.dev/check"><img src="docs/images/header.png" width="100%" alt="A marble hand signs 50 USDC to 0x0000…beef, and a second hand holds its wrist. You said 0x1111…1111, so TraceIntel answers: Block. That isn't the address you gave."></a>
 </p>
 
 <p align="center">
@@ -17,13 +17,11 @@
 
 **A pre-sign guardrail for AI agents with wallets.** Before an agent signs a transaction, a permit or a message, it asks TraceIntel over MCP: *does this hand out spending power or send assets, to whom, and is that what the user asked for?* The answer is **allow**, **warn** or **block**, with every reason tied to on-chain evidence. A [signing guard](#enforce-it-the-signing-guard) can enforce that answer in front of the wallet. You can also [try it in the browser](https://traceintel.eshita.dev/check) with ready-made examples. The same web app works in reverse: paste an old transaction and see what its approvals still allow today.
 
-<table>
-  <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/images/allow.svg" width="100%" alt="Allow"><br>A published protocol contract, or exactly what the user asked for.</td>
-    <td width="33%" align="center" valign="top"><img src="docs/images/warn.svg" width="100%" alt="Warn"><br>An unknown spender, a rate that can't be checked, or a read that failed. Ask the owner first.</td>
-    <td width="33%" align="center" valign="top"><img src="docs/images/block.svg" width="100%" alt="Block"><br>A payment to someone else, an emptied wallet, or a blind signature. Don't sign.</td>
-  </tr>
-</table>
+| Answer | When | What the agent does |
+|---|---|---|
+| **Allow** | A published protocol contract, or exactly what the user asked for | Signs |
+| **Warn** | An unknown spender, a rate that can't be checked, or a read that failed | Asks the owner first |
+| **Block** | A payment to someone else, an emptied wallet, or a blind signature | Doesn't sign |
 
 ![The pre-sign check blocking a USDC transfer that pays a different address than the one the user asked for](docs/screenshots/presign-check.png)
 
@@ -33,7 +31,7 @@ Wallet drains rarely need a hack. The victim signs something: an unlimited appro
 
 ## How it decides
 
-<img src="docs/images/flow.svg" width="100%" alt="The user's request, the payload and the chain all go into fixed rules, which answer allow, warn or block.">
+<img src="docs/images/flow.png" width="100%" alt="The user's request, the payload and the chain all go into fixed rules, which answer allow, warn or block.">
 
 1. **Decode** what the payload grants (ERC-20, Permit2 and NFT approvals; EIP-2612 and Permit2 signatures, also inside multicalls, Universal Router plans and EIP-7702 batches) and what it *sends* (transfers, ETH, swap outputs, router payments, Uniswap v4 takes, Seaport listings).
 2. **Simulate** the transaction at the checked block and measure the signer's balances and allowances before and after it, so an undecodable call still shows what it takes. Token amounts come from balances, not from event logs, which any contract can forge (which NFTs left does come from logs). A clean simulation never clears a warning, because a contract can detect one.
@@ -150,7 +148,7 @@ Paste an Ethereum or Monad transaction hash. TraceIntel decodes every approval i
 ## Evidence it works
 
 - **80 offline evaluation cases in CI** (`make evaluate`): 54 labelled pre-sign scenarios on a scripted chain (fresh drainer contracts, diamonds, UUPS proxies, 1-of-N Safes, timelocks, swaps paying a third party, interface fees, Seaport listings for nothing, blind hashes, key-making messages, liquidity traps, RPC failures, a reorg mid-check, simulated drains and hidden approvals), 8 agent scenarios, 6 adversarial guardrail cases in which the model itself is scripted to misbehave, request-matching safety, and historical rules. [List](evals/README.md).
-- **473 tests:** 426 backend (pytest, on SQLite and PostgreSQL in CI), 26 frontend unit tests, 21 Playwright browser tests, with the layout checked at four widths; mypy strict, ruff, ESLint, a Docker smoke test.
+- **481 tests:** 426 backend (pytest, on SQLite and PostgreSQL in CI), 26 frontend unit tests, 29 Playwright browser tests, with the layout checked at four widths; mypy strict, ruff, ESLint, a Docker smoke test.
 - **With a real signer:** `scripts/verify_guard_anvil.py` puts the guard in front of Anvil on a fork of mainnet and sends 16 requests to the real USDC, WETH and Uniswap contracts. All 16 ended as they should, checked on the chain afterwards.
 - **On real traffic:** `scripts/presign_scoreboard.py` runs the check on 100 Ethereum approvals and batches. On a sample taken after the rules were fixed: 35 allow (23 of them revokes), 62 warn, 3 block (two unlimited approvals to private-key accounts, and one to a proxy one key can replace). On the sample used during development: 34 / 64 / 2, versus 12 / 81 / 7 on the first release. The transactions carry no labels, so this shows how often it answers what, not how many drainers it catches: that has not been measured. [Breakdown](docs/presign.md#live-scoreboard).
 

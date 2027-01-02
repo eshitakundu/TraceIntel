@@ -2,63 +2,19 @@
    Small corrections to the shared light-page styles. Loaded last. */
 
 /* The verdict in the hero example is a label, not a button. */
-.case-file li.decision strong {
-  padding: 0;
-  background: transparent;
-  color: #d5320d;
-  letter-spacing: 0.01em;
-}
 
 /* Verdicts measured on mainnet, set as plain figures. */
-.scoreboard {
-  margin: 28px 0 24px;
-}
-.scoreboard dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding: 14px 16px 12px;
-  border: 1px solid var(--line-2);
-  background: #f8faff;
-}
-.scoreboard dl div + div {
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
-}
-.scoreboard dt {
-  color: var(--ink-3);
-  font: 500 10px var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.scoreboard dd {
-  margin: 6px 0 0;
-  color: var(--ink);
-  font-size: 34px;
-  font-weight: 720;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-.scoreboard div:last-child dd {
-  color: #d5320d;
-}
-.scoreboard figcaption {
-  margin-top: 10px;
-  color: var(--ink-3);
-  font-size: 12px;
-}
 
 /* Badges were coloured for a dark theme and washed out on paper. */
 body:has(.trace-light-page) .badge {
   border-color: var(--line-2);
-  background: #f8faff;
+  background: #f8f3eb;
   color: var(--ink-2);
 }
 body:has(.trace-light-page) :is(.badge.high, .badge.critical, .badge.failed) {
-  border-color: rgb(213 50 13 / 0.45);
-  background: rgb(213 50 13 / 0.08);
-  color: #b02708;
+  border-color: rgb(179 32 26 / 0.45);
+  background: rgb(179 32 26 / 0.08);
+  color: #9a1a15;
 }
 body:has(.trace-light-page) .badge.moderate {
   border-color: rgb(178 95 0 / 0.4);
@@ -66,19 +22,14 @@ body:has(.trace-light-page) .badge.moderate {
   color: #8a4900;
 }
 body:has(.trace-light-page) :is(.badge.low, .badge.minimal, .badge.success) {
-  border-color: rgb(27 43 184 / 0.4);
-  background: rgb(27 43 184 / 0.08);
-  color: #14209a;
+  border-color: rgb(58 13 18 / 0.4);
+  background: rgb(58 13 18 / 0.08);
+  color: #5a161c;
 }
 
 /* One divider between the walkthrough and the form, not two. */
 .walkthrough {
   margin-bottom: 0;
-}
-.analyze-anchor {
-  margin-top: 0;
-  padding-top: 88px;
-  border-top: 0;
 }
 
 /* Report topline stays on one line on a phone. */
@@ -163,9 +114,6 @@ body:has(.trace-light-page) :is(.badge.low, .badge.minimal, .badge.success) {
   .site-footer nav {
     justify-content: flex-start;
   }
-  .analyze-anchor {
-    padding-top: 64px;
-  }
   .report-actions > * {
     flex: 0 0 auto;
   }
@@ -198,7 +146,7 @@ body:has(.trace-light-page) :is(.badge.low, .badge.minimal, .badge.success) {
 }
 .report-page .show-more:hover:not(:disabled) {
   background: transparent;
-  color: #141c5c;
+  color: #2b0a0e;
   transform: none;
 }
 .report-page .compact-table th {

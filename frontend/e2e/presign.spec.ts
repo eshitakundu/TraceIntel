@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { drawn } from "./drawn";
 import simulated from "./fixtures/presign-simulated.json" with { type: "json" };
 import mismatch from "./fixtures/presign-mismatch.json" with { type: "json" };
 
 test("an example runs the check and shows the verdict, reasons and evidence", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   let sent: Record<string, unknown> | null = null;
   await page.route("**/api/v1/presign", async (route) => {
     sent = route.request().postDataJSON();
@@ -30,7 +33,10 @@ test("an example runs the check and shows the verdict, reasons and evidence", as
     /send 50 USDC/,
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
+  // The page brings the answer into view by itself; let that finish first.
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   await page.evaluate(() => window.scrollTo(0, 0));
+  await drawn(page);
   await page.screenshot({
     path: "../docs/screenshots/presign-check.png",
     animations: "disabled",
@@ -89,6 +95,8 @@ test("the page fits a phone and the header links to it", async ({ page }) => {
 test("a simulated transaction shows what leaves and enters the wallet", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/v1/presign", (route) =>
     route.fulfill({ json: simulated }),
   );
@@ -102,7 +110,10 @@ test("a simulated transaction shows what leaves and enters the wallet", async ({
     /You send.*−0\.01 ETH/,
     /You receive.*\+0\.01 stETH.*0xae7a…fe84/,
   ]);
+  // The page brings the answer into view by itself; let that finish first.
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   await page.evaluate(() => window.scrollTo(0, 0));
+  await drawn(page);
   await page.screenshot({
     path: "../docs/screenshots/presign-simulation.png",
     animations: "disabled",

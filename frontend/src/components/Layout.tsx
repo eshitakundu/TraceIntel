@@ -1,5 +1,12 @@
-import { useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
 import { useHealth } from "../hooks/useHealth";
 
@@ -15,6 +22,28 @@ const titles: Record<string, string> = {
 export default function Layout() {
   const readiness = useHealth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // Every page change is wiped over the old page (look.css).
+  function turnPage(event: MouseEvent) {
+    const link = (event.target as Element).closest("a");
+    if (
+      !document.startViewTransition ||
+      !link ||
+      link.target ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      link.origin !== window.location.origin ||
+      link.pathname === window.location.pathname ||
+      link.pathname === "/docs" // served by the API, not by this app
+    )
+      return;
+    event.preventDefault();
+    const to = link.pathname + link.search + link.hash;
+    document.startViewTransition(() => flushSync(() => navigate(to)));
+  }
   useEffect(() => {
     const section = pathname.split("/")[1];
     document.title = section
@@ -22,54 +51,23 @@ export default function Layout() {
       : "TraceIntel | Pre-sign check for AI agents with wallets";
     const target = document.getElementById(window.location.hash.slice(1));
     if (target) target.scrollIntoView();
-    else window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname]);
   return (
-    <div className="app">
+    <div className="app" onClickCapture={turnPage}>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      {/* Worn rubber-stamp ink, used by .stamp */}
-      <svg className="ink-filter" aria-hidden="true">
-        <filter id="worn-ink" x="-5%" y="-10%" width="110%" height="120%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency=".05 .07"
-            numOctaves="4"
-            seed="11"
-            result="patches"
-          />
-          <feColorMatrix
-            in="patches"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 8.7"
-            result="patches"
-          />
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency=".8"
-            numOctaves="2"
-            seed="3"
-            result="grain"
-          />
-          <feColorMatrix
-            in="grain"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -8 6.3"
-            result="grain"
-          />
-          <feComposite in="SourceGraphic" in2="patches" operator="in" />
-          <feComposite in2="grain" operator="in" />
-        </filter>
-      </svg>
       <header className="site-header">
         <Link className="brand" to="/" translate="no">
           <img
             className="brand-mark"
             src="/traceintel-mark.svg"
             alt=""
-            width="26"
-            height="26"
+            width="32"
+            height="22"
           />
-          TRACEINTEL
+          TraceIntel
         </Link>
         <nav aria-label="Main navigation">
           <NavLink to="/check" aria-label="Pre-sign check">
@@ -104,6 +102,9 @@ export default function Layout() {
           </a>
         </p>
         <nav aria-label="Footer">
+          <Link to="/methodology">Methodology</Link>
+          <Link to="/architecture">Architecture</Link>
+          <a href="/docs">API docs</a>
           <a
             href="https://github.com/eshitakundu/TraceIntel"
             target="_blank"

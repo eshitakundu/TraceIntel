@@ -1,3 +1,4 @@
+import Plate from "../components/Plate";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -35,14 +36,17 @@ export default function SavedAnalysisProgress() {
   if (!report || !isSavedExampleId(id))
     return (
       <section className="document trace-light-page">
-        <h1>Saved example not found</h1>
+        <Plate show="plinth">
+          <h1>Saved example not found</h1>
+        </Plate>
         <Link to="/">Return to workspace</Link>
       </section>
     );
   return (
     <section className="document saved-replay trace-light-page">
-      <div className="eyebrow">Recorded analysis, available offline</div>
-      <h1>Replaying the evidence.</h1>
+      <Plate show="hourglass">
+        <h1>Replaying the evidence.</h1>
+      </Plate>
       <p>{savedExampleNames[id]}</p>
       <code className="hash">{report.transaction_hash}</code>
       <ol className="stage-list" aria-live="polite">

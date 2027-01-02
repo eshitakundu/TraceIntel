@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { drawn } from "./drawn";
 
 test("@live analyzes a real Ethereum sample and retrieves the stored report", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -11,7 +14,6 @@ test("@live analyzes a real Ethereum sample and retrieves the stored report", as
   await page.screenshot({
     path: "../docs/screenshots/landing.png",
     animations: "disabled",
-    fullPage: true,
   });
   await page.getByRole("button", { name: /Still-live approval/ }).click();
   await expect(page).toHaveURL(/\/reports\//, { timeout: 110_000 });
@@ -59,6 +61,8 @@ test("validates a malformed transaction hash before submission", async ({
 test("@live renders approval evidence and validated NOOA interpretation", async ({
   page,
 }) => {
+  // Stills for the docs: every picture where its movement ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   test.setTimeout(190_000);
   await page.goto("/");
   await page.getByRole("button", { name: /Approval activity/ }).click();
@@ -71,6 +75,7 @@ test("@live renders approval evidence and validated NOOA interpretation", async 
   expect(report.exposure.permissions).toHaveLength(13);
   expect(report.exposure.coverage.status).toBe("available");
   await expect(page.getByRole("heading", { name: "Then → Now" })).toBeVisible();
+  await drawn(page);
   await page.screenshot({
     path: "../docs/screenshots/exposure-dashboard.png",
     animations: "disabled",
@@ -99,6 +104,7 @@ test("@live renders approval evidence and validated NOOA interpretation", async 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await drawn(page);
   await page.screenshot({
     path: "../docs/screenshots/exposure-mobile.png",
     animations: "disabled",

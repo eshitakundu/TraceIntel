@@ -38,7 +38,7 @@
 }
 .presign-page :is(input, select, textarea):focus {
   border-color: var(--cobalt-2);
-  box-shadow: 0 0 0 3px rgb(27 43 184 / 0.12);
+  box-shadow: 0 0 0 3px rgb(58 13 18 / 0.12);
   outline: none;
 }
 .presign-page :is(input, select, textarea):focus-visible {
@@ -78,8 +78,8 @@
   border-left: 0;
 }
 .presign-kinds input:checked + span {
-  border-color: #1b2bb8;
-  background: #1b2bb8;
+  border-color: #3a0d12;
+  background: #3a0d12;
   color: #fff;
 }
 .presign-kinds input:focus-visible + span {
@@ -119,9 +119,9 @@
 .form-error {
   margin: 14px 0 0;
   padding: 10px 12px;
-  border-left: 3px solid #d5320d;
-  background: rgb(213 50 13 / 0.07);
-  color: #a82506;
+  border-left: 3px solid #b3201a;
+  background: rgb(179 32 26 / 0.07);
+  color: #9a1a15;
   font-size: 13.5px;
 }
 
@@ -193,16 +193,16 @@
   padding: 24px 26px;
   border: 1px solid var(--line-2);
   border-top: 6px solid var(--ink-3);
-  background: #f8faff;
+  background: #f8f3eb;
 }
 .verdict-card.allow {
-  border-top-color: #1b2bb8;
+  border-top-color: #3a0d12;
 }
 .verdict-card.warn {
   border-top-color: #b25f00;
 }
 .verdict-card.block {
-  border-top-color: #d5320d;
+  border-top-color: #b3201a;
 }
 .verdict-headline {
   margin: 14px 0 0;
@@ -279,14 +279,14 @@
   font-size: 13px;
 }
 .balance-amount {
-  color: #14209a;
+  color: #5a161c;
   font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .balance-list .out .balance-amount {
-  color: #c22c0a;
+  color: #b3201a;
 }
 .balance-source {
   display: flex;
@@ -343,13 +343,6 @@
   margin: 20px 0 0;
   color: var(--ink-3);
   font-size: 12.5px;
-}
-
-.presign-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 22px;
 }
 
 @media (max-width: 960px) {
