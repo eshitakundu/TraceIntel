@@ -27,7 +27,6 @@ export default function Layout() {
   function turnPage(event: MouseEvent) {
     const link = (event.target as Element).closest("a");
     if (
-      !document.startViewTransition ||
       !link ||
       link.target ||
       event.button ||
@@ -36,13 +35,23 @@ export default function Layout() {
       event.shiftKey ||
       event.altKey ||
       link.origin !== window.location.origin ||
-      link.pathname === window.location.pathname ||
-      link.pathname === "/docs" // served by the API, not by this app
+      /^\/(docs|api\/)/.test(link.pathname) // served by the API, not by this app
     )
       return;
+    if (link.pathname === window.location.pathname) {
+      if (!link.hash) window.scrollTo({ top: 0 });
+      return;
+    }
+    if (!document.startViewTransition) return;
     event.preventDefault();
     const to = link.pathname + link.search + link.hash;
-    document.startViewTransition(() => flushSync(() => navigate(to)));
+    const turn = document.startViewTransition(() => {
+      flushSync(() => navigate(to));
+      // The next Tab starts on the new page, not at the old link.
+      document.getElementById("main-content")?.focus({ preventScroll: true });
+    });
+    // A second click skips the first turn, which is fine.
+    turn.ready.catch(() => undefined);
   }
   useEffect(() => {
     const section = pathname.split("/")[1];
@@ -78,7 +87,7 @@ export default function Layout() {
           <a href="/docs">API docs</a>
         </nav>
       </header>
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <div className="page" key={pathname}>
           <Outlet context={readiness} />
         </div>

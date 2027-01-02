@@ -94,8 +94,10 @@ export default function ReportPage() {
     );
   if (error)
     return (
-      <section className="document trace-light-page live-analysis">
-        <h1>Report unavailable</h1>
+      <section className="document trace-light-page missing-page">
+        <Plate show="plinth">
+          <h1>Report unavailable</h1>
+        </Plate>
         <p role="alert">{error}</p>
         <Link to="/">Return to workspace</Link>
       </section>

@@ -71,7 +71,7 @@ export default function AnalysisProgress() {
       <Plate show="hourglass">
         <h1>Following the evidence.</h1>
       </Plate>
-      <p className="hash">{job?.transaction_hash}</p>
+      {job && <p className="hash">{job.transaction_hash}</p>}
       {!error && !job?.error && (
         <ActivityStatus
           title={job?.stage ?? "Loading analysis progress…"}
@@ -101,10 +101,12 @@ export default function AnalysisProgress() {
           ))}
         </ol>
       )}
-      <p>
-        Stages reflect actual backend work. Unavailable data will appear as a
-        report limitation.
-      </p>
+      {!error && !job?.error && (
+        <p>
+          Stages reflect actual backend work. Unavailable data will appear as a
+          report limitation.
+        </p>
+      )}
     </section>
   );
 }

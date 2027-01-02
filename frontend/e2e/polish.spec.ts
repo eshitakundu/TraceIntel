@@ -188,4 +188,15 @@ test("a saved report waits through a cold start and then loads without refresh",
     timeout: 10000,
   });
   expect(reportRequests).toBe(1);
+
+  // The file comes from the API, so the app must not take the click for a page change.
+  await page.route("**/download", (route) =>
+    route.fulfill({
+      json: fixture,
+      headers: { "Content-Disposition": "attachment; filename=report.json" },
+    }),
+  );
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: /Download JSON/ }).click();
+  expect((await download).suggestedFilename()).toBe("report.json");
 });

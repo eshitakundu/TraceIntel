@@ -51,3 +51,58 @@ test("shows a real API failure and allows retry", async ({ page }) => {
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText("Live analysis ready")).toBeVisible();
 });
+
+const pages = [
+  "/",
+  "/check",
+  "/methodology",
+  "/architecture",
+  "/reports/saved-live",
+  "/nope",
+];
+for (const [device, viewport] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const)
+  test(`every header link works from every page on a ${device}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    for (const from of pages)
+      for (const to of ["/check", "/methodology", "/architecture", "/"]) {
+        if (from === to) continue;
+        await page.goto(from);
+        await page
+          .locator(`.site-header a[href="${to}"]`)
+          .click({ timeout: 3000 });
+        await expect(page).toHaveURL(to);
+      }
+    await page.goto("/methodology");
+    await page.locator('.site-header a[href="/docs"]').click();
+    await expect(page).toHaveURL("/docs");
+  });
+
+test("a link to the page you are on goes back to its top", async ({ page }) => {
+  await page.goto("/methodology");
+  await page.locator('.site-footer a[href="/methodology"]').click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("the list of approvals keeps one line each on a tablet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/");
+  const [height, spills] = await page
+    .locator(".register")
+    .evaluate((register) => {
+      const links = [...register.querySelectorAll("li a")];
+      const right = register.getBoundingClientRect().right;
+      return [
+        Math.max(...links.map((a) => a.getBoundingClientRect().height)),
+        links.some((a) => a.getBoundingClientRect().right > right + 1),
+      ];
+    });
+  expect(height).toBeLessThan(30);
+  expect(spills).toBe(false);
+});

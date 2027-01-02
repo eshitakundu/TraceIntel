@@ -118,13 +118,16 @@ export default function Plate({
     let x0 = 0;
     let y0 = 0;
     let height = 0;
+    let shadow = 20;
 
     function layout() {
       const width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (!width || !height) return;
       const phone = width < 761;
-      const clear = phone ? 78 : 30; // below the menu
+      const clear = phone ? 78 : 70; // below the menu
+      // The eyes fill the band, so they sink into shadow behind the menu instead.
+      shadow = show === "eyes" ? clear - 16 : 20;
       screen.fit(width, height, phone);
       const wide = Math.min(
         width * span,
@@ -154,7 +157,7 @@ export default function Plate({
           let y = (sy - y0) * toPicture + top;
           if (act) [x, y] = act(x, y, seconds);
           if (x < 0 || x >= w || y < 0 || y >= h) return 0;
-          const shade = Math.min(1, (sy - 20) / 70, (height - sy) / 90);
+          const shade = Math.min(1, (sy - shadow) / 70, (height - sy) / 90);
           return shade > 0 ? grey[(y | 0) * w + (x | 0)] * shade : 0;
         },
         time,

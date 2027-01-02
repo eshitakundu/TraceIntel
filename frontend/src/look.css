@@ -61,7 +61,7 @@ body:has(.trace-light-page) .site-header {
   inset: 0 0 auto;
   display: flex;
   justify-content: flex-start;
-  align-items: baseline;
+  align-items: center;
   gap: 2.6vw;
   width: 100%;
   margin: 0;
@@ -77,8 +77,11 @@ body:has(.home-hero, .plate) .site-header {
   color: var(--marble);
   pointer-events: none; /* the pause button sits beside it */
 }
-body:has(.home-hero) .site-header a {
+body .site-header a {
   pointer-events: auto;
+}
+#main-content:focus {
+  outline: none;
 }
 .site-header .brand {
   display: flex;
@@ -107,12 +110,14 @@ body:not(:has(.home-hero, .plate)) .brand-mark {
 body .app .site-header :is(.brand, nav, nav a, nav a:hover) {
   color: inherit;
 }
-.site-header nav a {
-  /* Keeps the words clear where a sculpture passes behind them. */
+/* Keeps the words clear where a sculpture passes behind them. */
+body:has(.home-hero, .plate) .site-header a {
   text-shadow:
     0 0 3px #3a0d12,
     0 0 6px #3a0d12,
     0 0 10px #3a0d12;
+}
+.site-header nav a {
   padding: 8px 0;
   border: 0;
   background: none !important;
@@ -354,6 +359,7 @@ body:has(.home-hero) .try button {
 .register-keys {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 3vw;
   margin: 30px 0 34px;
 }
@@ -401,7 +407,8 @@ body:has(.home-hero) .register-keys button:hover {
 }
 .register li a {
   display: flex;
-  color: #806661;
+  color: var(--ink-3);
+  white-space: nowrap;
   font: 400 14px/25px var(--font-mono);
   text-decoration: none;
   transition: color 0.25s;
@@ -477,6 +484,9 @@ body:has(.home-hero) .transaction-panel {
 }
 .home-hero :is(.transaction-panel, .samples) h2 {
   font-size: 23px;
+}
+.network-option .keycap {
+  --key-lift: 0px !important; /* flat here, so the two stay level */
 }
 .samples {
   padding: 0 !important;
@@ -643,10 +653,22 @@ body:has(.plate) main {
   letter-spacing: -0.01em;
 }
 .trace-light-page h2 {
+  line-height: 1.2;
   font-size: 30px;
 }
 .trace-light-page h3 {
   font-size: 22px;
+}
+.plate ~ a:not(.button),
+.trace-light-page [role="alert"] a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.report-nav a {
+  text-transform: none;
+}
+.evidence-links {
+  font-size: 11px;
 }
 :is(.eyebrow, .label, .sample-network),
 th {
@@ -789,6 +811,9 @@ body:has(.trace-light-page) .panel {
 
 /* ——— Smaller screens ——— */
 @media (min-width: 761px) {
+  .reference-page .doc-card {
+    gap: 0 40px;
+  }
   .reference-page .doc-card p {
     grid-column: 2;
   }
@@ -799,21 +824,6 @@ body:has(.trace-light-page) .panel {
   }
 }
 @media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 480px) {
-  body:has(.home-hero) .site-header nav a:not(:first-child) {
-    display: none;
-  }
-  body:has(.home-hero) .site-header {
-    flex-flow: row nowrap;
-    justify-content: space-between;
-  }
-  body:has(.home-hero) .site-header nav {
-    flex: none;
-    width: auto;
-    margin-left: auto;
-  }
-  body:has(.home-hero) .site-header .nav-extra {
-    display: inline;
-  }
   /* The hands sign above the headline, and the page reads down from there. */
   .scene {
     --top: max(210px, min(42svh, 76vw));
@@ -877,6 +887,11 @@ body:has(.trace-light-page) .panel {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 1150px) {
+  .register ol {
+    columns: 3;
+  }
+}
 @media (max-width: 760px) {
   body:has(.plate) main {
     padding-top: 0;
@@ -889,12 +904,12 @@ body:has(.trace-light-page) .panel {
   .plate canvas {
     height: calc(100% - 70px);
   }
-  body:has(.trace-light-page) .site-header {
+  body:has(.home-hero, .trace-light-page) .site-header {
     flex-wrap: wrap;
     gap: 0 18px;
     padding-block: 16px;
   }
-  body:has(.trace-light-page) .site-header nav {
+  body:has(.home-hero, .trace-light-page) .site-header nav {
     justify-content: space-between;
     gap: 12px;
     width: 100%;
@@ -903,6 +918,21 @@ body:has(.trace-light-page) .panel {
   .register-keys {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+  }
+  /* Room for a thumb. */
+  .site-footer nav a,
+  .report-page .report-topline a,
+  .report-page details > summary,
+  .report-page .show-more {
+    padding-block: 7px;
+  }
+  .evidence-links a {
+    position: relative;
+  }
+  .evidence-links a::after {
+    content: "";
+    position: absolute;
+    inset: -9px -3px;
   }
   .register ol {
     columns: 4;

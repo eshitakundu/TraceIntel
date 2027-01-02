@@ -32,6 +32,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         const body = await response.json();
         if (typeof body.detail === "string") message = body.detail;
         // Validation errors arrive as a list, each with its own message.
+        else if (body.detail?.[0]?.loc?.[0] === "path")
+          message =
+            "This link is incomplete or mistyped. Check it, or start a new analysis.";
         else if (typeof body.detail?.[0]?.msg === "string")
           message = body.detail[0].msg;
       } catch {
