@@ -1,0 +1,3 @@
+Redaction and Redaction 35 (redaction.woff2, redaction-35.woff2): https://github.com/jeremymickel/Redaction
+Libre Franklin (franklin.woff2): https://github.com/impallari/Libre-Franklin
+All are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org

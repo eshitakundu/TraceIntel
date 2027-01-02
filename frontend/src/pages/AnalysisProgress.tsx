@@ -1,3 +1,4 @@
+import Plate from "../components/Plate";
 import { useEffect, useState } from "react";
 import type { useHealth } from "../hooks/useHealth";
 import ActivityStatus from "../components/ActivityStatus";
@@ -67,8 +68,9 @@ export default function AnalysisProgress() {
   const current = stages.indexOf(job?.stage ?? "Queued");
   return (
     <section className="document trace-light-page live-analysis">
-      <div className="eyebrow">Live analysis</div>
-      <h1>Following the evidence.</h1>
+      <Plate show="hourglass">
+        <h1>Following the evidence.</h1>
+      </Plate>
       <p className="hash">{job?.transaction_hash}</p>
       {!error && !job?.error && (
         <ActivityStatus
