@@ -123,11 +123,13 @@ export default function Plate({
       const width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (!width || !height) return;
-      screen.fit(width, height, width < 761);
+      const phone = width < 761;
+      const clear = phone ? 78 : 30; // below the menu
+      screen.fit(width, height, phone);
       const wide = Math.min(
         width * span,
         // The foot of the picture may sink into the shadow behind the title.
-        ((height - 40) * (right - left)) / (bottom - top),
+        ((height - clear - 10) * (right - left)) / (bottom - top),
       );
       const shown = span === 1 ? width : wide;
       toPicture = (right - left) / shown;
@@ -136,7 +138,7 @@ export default function Plate({
       y0 =
         show === "eyes"
           ? height * 0.54 - (560 - top) / toPicture // the eyes stay in view
-          : Math.max(30, (height - tall) / 2 - 14);
+          : Math.max(clear, (height - tall) / 2 - 14);
     }
     function tick(now: number) {
       raf = 0;

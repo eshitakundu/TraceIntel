@@ -108,6 +108,11 @@ body .app .site-header :is(.brand, nav, nav a, nav a:hover) {
   color: inherit;
 }
 .site-header nav a {
+  /* Keeps the words clear where a sculpture passes behind them. */
+  text-shadow:
+    0 0 3px #3a0d12,
+    0 0 6px #3a0d12,
+    0 0 10px #3a0d12;
   padding: 8px 0;
   border: 0;
   background: none !important;
@@ -877,7 +882,7 @@ body:has(.trace-light-page) .panel {
     padding-top: 0;
   }
   .plate.plate {
-    height: 370px;
+    height: 400px;
     margin-bottom: 28px;
     padding-bottom: 24px;
   }
