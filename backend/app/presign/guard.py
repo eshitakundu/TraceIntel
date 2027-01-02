@@ -42,7 +42,7 @@ from app.presign.intents import (
     decode_transaction_intent,
     decode_typed_data,
 )
-from app.presign.service import PresignReport
+from app.presign.report import PresignReport
 from app.presign.simulation import TX_GAS
 
 log = logging.getLogger("traceintel.guard")

@@ -46,8 +46,8 @@ from app.presign.intents import (
     selector,
 )
 from app.presign.outflows import split_types
+from app.presign.report import PresignReport
 from app.presign.rules import payload_reasons
-from app.presign.service import PresignReport
 from eth_abi.abi import encode
 from test_presign_guard import SAFE, Wallet, ask, guarded, raw
 

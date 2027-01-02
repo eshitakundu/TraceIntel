@@ -8,7 +8,7 @@ fire as "could not verify", they never let a payload through.
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from app.agents.catalog import short
 from app.agents.tools import NFT_MARKETPLACES, SpenderFacts
@@ -24,13 +24,9 @@ from app.presign.intents import (
 from app.presign.outflows import TRANSFERS
 from app.presign.prices import Prices, exchanged
 from app.presign.reads import State
-from app.presign.simulation import ROUNDING
+from app.presign.simulation import ROUNDING, AssetChange, Simulation
 from app.presign.swaps import Trade, trade
 from app.presign.tokens import REGISTRY, WRAPPED, is_wrapped, recognised
-
-if TYPE_CHECKING:
-    from app.presign.expectation import RequestCheck
-    from app.presign.simulation import AssetChange, Simulation
 
 Severity = Literal["allow", "warn", "block"]
 RANK: dict[Severity, int] = {"allow": 0, "warn": 1, "block": 2}
@@ -80,6 +76,33 @@ class Facts:
             return True
         amount, state = self.effective_amount, self.state
         return bool(state and state.balance and amount is not None and amount >= state.balance)
+
+
+@dataclass
+class RequestCheck:
+    """The comparison's effect on the rules: extra reasons, and warnings it clears."""
+
+    reasons: list[Reason] = field(default_factory=list)
+    # Outflows to an address the user named, at no more than the amount they named.
+    relaxed_outflows: set[int] = field(default_factory=set)
+    listing_price_ok: bool = False
+    # Swap outputs the user named by address, so an unlisted one needs no warning.
+    output_ok: set[str] = field(default_factory=set)
+
+    def tighten_only(self) -> "RequestCheck":
+        """The same comparison when nobody vouches for the request: it clears nothing."""
+        reasons = [
+            r.model_copy(
+                update={
+                    "text": "This matches the request the agent passed on. TraceIntel cannot tell "
+                    "whether those are your words: confirm the payment."
+                }
+            )
+            if r.rule == "MATCHES_REQUEST"
+            else r
+            for r in self.reasons
+        ]
+        return RequestCheck(reasons=reasons)
 
 
 def verdict(reasons: list[Reason]) -> Severity:
@@ -188,7 +211,7 @@ def outflow_reasons(decoded: Decoded, matched: set[int] | None = None) -> list[R
 
 
 def payload_reasons(
-    decoded: Decoded, chain_id: int, request: "RequestCheck | None" = None
+    decoded: Decoded, chain_id: int, request: RequestCheck | None = None
 ) -> list[Reason]:
     reasons: list[Reason] = []
     if decoded.blind:
@@ -284,7 +307,7 @@ def trade_of(decoded: Decoded, chain_id: int) -> Trade:
 
 
 def trade_reasons(
-    decoded: Decoded, chain_id: int, simulation: "Simulation | None", named: set[str]
+    decoded: Decoded, chain_id: int, simulation: Simulation | None, named: set[str]
 ) -> list[Reason]:
     """What a swap gives the signer. Paying yourself is not enough: the token received can be
     worthless, the least accepted can be nothing, or the output can be left for others."""
@@ -344,7 +367,7 @@ def trade_reasons(
 def price_reasons(
     decoded: Decoded,
     chain_id: int,
-    simulation: "Simulation | None",
+    simulation: Simulation | None,
     prices: Prices | None,
     named: frozenset[str] | set[str] = frozenset(),
 ) -> list[Reason]:
@@ -412,7 +435,7 @@ def is_plain(decoded: Decoded) -> bool:
     )
 
 
-def undeclared_losses(decoded: Decoded, simulation: "Simulation") -> "list[AssetChange]":
+def undeclared_losses(decoded: Decoded, simulation: Simulation) -> list[AssetChange]:
     """Measured losses that decoding does not account for: an asset it did not report, more
     of it than it reported, or a recipient it did not name."""
     found = []
@@ -437,7 +460,7 @@ def undeclared_losses(decoded: Decoded, simulation: "Simulation") -> "list[Asset
     return found
 
 
-def _reaches(loss: "AssetChange", payees: set[str], simulation: "Simulation") -> bool:
+def _reaches(loss: AssetChange, payees: set[str], simulation: Simulation) -> bool:
     """Whether what left went to the decoded recipients. A token may keep a small fee for
     itself or burn it: the total is still bounded by what the calldata says."""
     if set(loss.recipients) <= payees:
@@ -449,7 +472,7 @@ def _reaches(loss: "AssetChange", payees: set[str], simulation: "Simulation") ->
 
 
 def simulation_reasons(
-    decoded: Decoded, simulation: "Simulation | None", hidden: tuple[str, ...] = ()
+    decoded: Decoded, simulation: Simulation | None, hidden: tuple[str, ...] = ()
 ) -> list[Reason]:
     """Reasons from executing the transaction. They only ever tighten the verdict: a
     contract can detect a simulation, so a clean one is never a reason to allow."""
@@ -782,8 +805,8 @@ def evaluate(
     items: list[Facts],
     claims: set[str],
     block_timestamp: int | None,
-    request: "RequestCheck | None" = None,
-    simulation: "Simulation | None" = None,
+    request: RequestCheck | None = None,
+    simulation: Simulation | None = None,
     hidden: tuple[str, ...] = (),
     prices: Prices | None = None,
 ) -> tuple[Severity, list[Reason], int]:

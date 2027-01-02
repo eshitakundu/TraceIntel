@@ -17,9 +17,9 @@ What the reader may and may not do:
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,12 +28,9 @@ from app.presign import plain
 from app.presign.intents import Decoded, Intent
 from app.presign.outflows import NATIVE
 from app.presign.reads import TokenInfo
-from app.presign.rules import Reason, is_plain, trade_of, undeclared_losses
-from app.presign.simulation import ROUNDING
+from app.presign.rules import Reason, RequestCheck, is_plain, trade_of, undeclared_losses
+from app.presign.simulation import ROUNDING, Simulation
 from app.presign.tokens import ALL_NATIVE, NATIVE_NAMES, TICKERS, Match, matches
-
-if TYPE_CHECKING:
-    from app.presign.simulation import Simulation
 
 Action = Literal["send", "swap", "approve", "revoke", "list", "sign_in", "other"]
 MAX_REQUEST_CHARS = 1_000
@@ -82,33 +79,6 @@ class Expectation(BaseModel):
     min_price: str | None = Field(
         default=None, description="For a listing: the lowest price the user accepts."
     )
-
-
-@dataclass
-class RequestCheck:
-    """The comparison's effect on the rules: extra reasons, and warnings it clears."""
-
-    reasons: list[Reason] = field(default_factory=list)
-    # Outflows to an address the user named, at no more than the amount they named.
-    relaxed_outflows: set[int] = field(default_factory=set)
-    listing_price_ok: bool = False
-    # Swap outputs the user named by address, so an unlisted one needs no warning.
-    output_ok: set[str] = field(default_factory=set)
-
-    def tighten_only(self) -> "RequestCheck":
-        """The same comparison when nobody vouches for the request: it clears nothing."""
-        reasons = [
-            r.model_copy(
-                update={
-                    "text": "This matches the request the agent passed on. TraceIntel cannot tell "
-                    "whether those are your words: confirm the payment."
-                }
-            )
-            if r.rule == "MATCHES_REQUEST"
-            else r
-            for r in self.reasons
-        ]
-        return RequestCheck(reasons=reasons)
 
 
 # --- Grounding ---------------------------------------------------------------------------
@@ -375,7 +345,7 @@ def compare(
     intents: list[Intent],
     request: str = "",
     tokens: dict[str, TokenInfo] | None = None,
-    simulation: "Simulation | None" = None,
+    simulation: Simulation | None = None,
     chain_id: int = 1,
 ) -> RequestCheck:
     """Reasons from comparing the reading with the payload and with what simulating it did.
@@ -685,7 +655,7 @@ def _compare_swap(
     request: str,
     exact: plain.Plain | None,
     labels: dict[str, TokenInfo],
-    simulation: "Simulation | None",
+    simulation: Simulation | None,
     chain_id: int,
 ) -> None:
     """The asset sold, its amount and the asset bought, against the two sides of the request.

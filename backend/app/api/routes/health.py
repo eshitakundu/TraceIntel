@@ -1,11 +1,18 @@
 import asyncio
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 
-from app.models.health import HealthResponse
-
 router = APIRouter(tags=["health"])
+
+
+class HealthResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    status: Literal["ok"] = "ok"
+    service: Literal["traceintel-api"] = "traceintel-api"
+    version: str = "0.1.0"
 
 
 @router.get("/health", response_model=HealthResponse)

@@ -1,12 +1,9 @@
-import hashlib
-import ipaddress
-from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
-from app.api.protection import trusted_proxy
+from app.api.protection import reserve
 from app.blockchain.chains import chains
 from app.blockchain.rpc_client import RpcError
 from app.models.report import AnalysisJob, AnalysisRequest, Report
@@ -15,31 +12,9 @@ from app.services.analysis_service import AnalysisService, CapacityError
 router = APIRouter()
 
 
-def client_bucket(ip: str) -> str:
-    """Rate-limit identity. One IPv6 subscriber typically controls a whole /64."""
-    try:
-        address = ipaddress.ip_address(ip)
-    except ValueError:
-        return ip
-    if address.version == 6:
-        return str(ipaddress.ip_network(f"{address}/64", strict=False))
-    return str(address)
-
-
 def service(request: Request) -> AnalysisService:
     value: AnalysisService = request.app.state.analysis
     return value
-
-
-async def reserve(request: Request, app: AnalysisService, scope: str, limit: int) -> None:
-    """Count one request against this visitor's hourly limit, or refuse it."""
-    ip = request.client.host if request.client else "unknown"
-    if trusted_proxy(request, app.settings):
-        ip = request.headers.get("x-traceintel-client-ip", ip)
-    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
-    key = f"{scope}:{hashlib.sha256(client_bucket(ip).encode()).hexdigest()}:{hour}"
-    if not await app.repository.reserve_budget(key, limit):
-        raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
 
 
 @router.get("/chains", tags=["networks"])

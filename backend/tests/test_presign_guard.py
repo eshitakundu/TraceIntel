@@ -21,7 +21,7 @@ from app.evaluation.presign import (
 from app.evaluation.presign import approve as approve_tx
 from app.presign.guard import Guard, Policy, create_guard_app
 from app.presign.intents import Decoded
-from app.presign.service import PresignReport
+from app.presign.report import PresignReport
 from starlette.testclient import TestClient
 
 

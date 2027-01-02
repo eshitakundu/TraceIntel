@@ -11,7 +11,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
-from app.api.routes.analysis import reserve
+from app.api.protection import reserve
 from app.blockchain.chains import chains
 from app.blockchain.rpc_client import RpcClient
 from app.presign.intents import (

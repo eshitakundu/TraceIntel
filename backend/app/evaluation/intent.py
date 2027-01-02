@@ -46,7 +46,7 @@ from app.presign.intents import (
     decode_transaction_intent,
     decode_typed_data,
 )
-from app.presign.service import PresignReport
+from app.presign.report import PresignReport
 
 COLD = "0x" + "c01d" * 10
 LANDLORD = "0x" + "1a" * 20

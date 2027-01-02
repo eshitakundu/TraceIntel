@@ -1,10 +1,14 @@
+import hashlib
 import hmac
+import ipaddress
+from datetime import UTC, datetime
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
 from app.config import Settings
+from app.services.analysis_service import AnalysisService
 
 # Request body limits for public POST routes. Pre-sign payloads carry calldata or typed data.
 LIMITS = {"/api/v1/analyses": 4096, "/api/v1/presign": 65_536}
@@ -37,3 +41,25 @@ class RequestProtection(BaseHTTPMiddleware):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+def client_bucket(ip: str) -> str:
+    """Rate-limit identity. One IPv6 subscriber typically controls a whole /64."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 6:
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
+async def reserve(request: Request, app: AnalysisService, scope: str, limit: int) -> None:
+    """Count one request against this visitor's hourly limit, or refuse it."""
+    ip = request.client.host if request.client else "unknown"
+    if trusted_proxy(request, app.settings):
+        ip = request.headers.get("x-traceintel-client-ip", ip)
+    hour = datetime.now(UTC).strftime("%Y-%m-%dT%H")
+    key = f"{scope}:{hashlib.sha256(client_bucket(ip).encode()).hexdigest()}:{hour}"
+    if not await app.repository.reserve_budget(key, limit):
+        raise HTTPException(429, "Hourly request limit reached.", headers={"Retry-After": "3600"})
